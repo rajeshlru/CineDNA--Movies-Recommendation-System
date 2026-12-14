@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   Compass,
   SlidersHorizontal,
@@ -12,8 +12,10 @@ import {
   Search,
   Menu,
   X,
+  LogOut,
 } from "lucide-react";
 import { useMovieContext } from "../context/MovieContext";
+import { useAuth } from "../context/AuthContext";
 
 const PIN_KEY = "cinematch_sidebar_pinned";
 
@@ -83,6 +85,8 @@ function CineMark({ className = "h-9 w-9" }) {
 
 export default function Sidebar() {
   const { watchlist, recentlyViewed, setSearchOpen } = useMovieContext();
+  const { user, isGuest, displayName, profilePhoto, logout } = useAuth();
+  const navigate = useNavigate();
 
   const [hovered, setHovered] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -96,6 +100,14 @@ export default function Sidebar() {
   const mobileCloseTimer = useRef(null);
 
   const expanded = pinned || hovered;
+
+  const handleSignOut = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMobileOpen(false);
+    await logout();
+    navigate("/welcome", { replace: true });
+  };
 
   const openMobileMenu = () => {
     if (mobileCloseTimer.current) clearTimeout(mobileCloseTimer.current);
@@ -148,6 +160,8 @@ export default function Sidebar() {
     },
     { to: "/how-it-works", label: "How It Works", icon: BookOpen },
   ];
+
+  const userInitial = (displayName || "G").charAt(0).toUpperCase();
 
   return (
     <>
@@ -278,6 +292,58 @@ export default function Sidebar() {
             </NavLink>
           ))}
         </nav>
+
+        {/* Bottom My Profile Avatar + Sign Out */}
+        {(user || isGuest) && (
+          <div className="px-3.5 pt-2">
+            <div className="flex items-center gap-2">
+              <NavLink
+                to="/profile"
+                title={!expanded ? `${displayName} · My Profile` : undefined}
+                className="group flex min-w-0 flex-1 items-center gap-3 rounded-xl py-1.5 text-left text-white/75 transition hover:text-white"
+              >
+                {profilePhoto ? (
+                  <img
+                    src={profilePhoto}
+                    alt={displayName || "Profile"}
+                    className="h-10 w-10 shrink-0 rounded-full border border-sky-400/60 object-cover shadow-[0_0_12px_rgba(56,189,248,0.35)]"
+                  />
+                ) : (
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-sky-300/60 bg-gradient-to-br from-[#e11d48] via-[#7c3aed] to-[#0284c7] font-display text-base font-black tracking-normal text-white shadow-[0_0_16px_rgba(56,189,248,0.45)]">
+                    {userInitial}
+                  </span>
+                )}
+
+                <div
+                  className={`min-w-0 flex-1 whitespace-nowrap transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                    expanded
+                      ? "translate-x-0 opacity-100"
+                      : "pointer-events-none -translate-x-3 opacity-0"
+                  }`}
+                >
+                  <p className="truncate text-xs font-extrabold text-white">
+                    {displayName}
+                  </p>
+                  <p className="text-[10px] font-medium text-sky-300/80">
+                    My Profile
+                  </p>
+                </div>
+              </NavLink>
+
+              {expanded && (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  title={isGuest ? "Sign In" : "Sign Out"}
+                  aria-label="Sign Out"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-white/60 transition hover:border-rose-400/40 hover:bg-rose-500/20 hover:text-rose-200"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </aside>
 
       {/* Mobile Top Hamburger Trigger Only */}
@@ -296,7 +362,7 @@ export default function Sidebar() {
         </button>
       </div>
 
-      {/* Mobile Frosted Glass Sidebar Overlay (logo shown only when sidebar is open) */}
+      {/* Mobile Frosted Glass Sidebar Overlay */}
       {mobileOpen && (
         <div
           role="dialog"
@@ -315,7 +381,7 @@ export default function Sidebar() {
                 "radial-gradient(120% 42% at 22% 18%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 68%), radial-gradient(110% 45% at 18% 82%, rgba(96,165,250,0.07) 0%, rgba(15,18,24,0) 70%), linear-gradient(180deg, rgba(16,19,25,0.86) 0%, rgba(12,14,19,0.82) 50%, rgba(15,18,24,0.88) 100%)",
             }}
           >
-            {/* Top Logo + Close (visible only when mobile sidebar is open) */}
+            {/* Top Logo + Close */}
             <div className="flex items-center justify-between px-4 pt-1">
               <NavLink
                 to="/"
@@ -413,6 +479,46 @@ export default function Sidebar() {
                 </NavLink>
               ))}
             </nav>
+
+            {/* Mobile My Profile + Sign Out */}
+            {(user || isGuest) && (
+              <div className="border-t border-white/10 px-4 pt-3">
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-2.5 py-2">
+                  <NavLink
+                    to="/profile"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-white/90 hover:text-white"
+                  >
+                    {profilePhoto ? (
+                      <img
+                        src={profilePhoto}
+                        alt={displayName}
+                        className="h-8 w-8 shrink-0 rounded-full border border-sky-400/60 object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-sky-400/50 bg-gradient-to-br from-rose-500/25 via-violet-500/20 to-sky-500/25 font-display text-xs font-black text-white">
+                        {userInitial}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">
+                        {displayName}
+                      </p>
+                      <p className="text-[10px] text-sky-300">My Profile</p>
+                    </div>
+                  </NavLink>
+
+                  <button
+                    type="button"
+                    onClick={handleSignOut}
+                    aria-label="Sign Out"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-500/15 text-rose-300 transition hover:bg-rose-500 hover:text-white"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </aside>
         </div>
       )}

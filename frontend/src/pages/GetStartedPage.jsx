@@ -1,49 +1,96 @@
-import { useState, useEffect, useRef, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { Play, Layers, Wand2, Cpu, ArrowRight, Volume2 } from "lucide-react";
 import { fetchMovieDetails } from "../api/movieApi";
 import PosterArtwork from "../components/PosterArtwork";
-
-/* ================================================================== */
-/* HOW THIS PAGE FITS EVERY SCREEN                                     */
-/*                                                                     */
-/*  - Header and footer are real full-width bars. The header is always */
-/*    glued to the top of the screen, the footer to the bottom.        */
-/*  - Everything is sized with one unit  --u  (pixels per design unit), */
-/*    so text, buttons and cards grow and shrink together.             */
-/*  - LANDSCAPE screens (laptops, monitors, tablets held sideways):    */
-/*    the original 1024 x 576 picture is scaled to the screen HEIGHT   */
-/*    and its width stretches to fill the screen, so the circle of     */
-/*    movies always reaches both sides.                                */
-/*  - PORTRAIT screens (phones, tablets held upright): the portrait    */
-/*    and the circle of cards sit between the header and the footer,   */
-/*    exactly like the mobile picture, and widen on bigger screens.    */
-/* ================================================================== */
+import AuthModal from "../components/AuthModal";
+import { useAuth } from "../context/AuthContext";
 
 const DESIGN_H = 576;
-const WIDE_ASPECT = 1.25; // width / height at or above this = landscape layout
+const WIDE_ASPECT = 1.25;
 
-/* Portrait on the landscape stage (stage units). */
 const PORTRAIT = { top: 48, w: 421, h: 515 };
-
-/* Where the raised fingertip sits inside the portrait box. */
 const FINGER_IN_PORTRAIT = { x: 90, y: 176 };
-
 const SPOT = { w: 135, h: 181 };
 
-/* 20 movies around the portrait ring. Order = slot order. */
 const RING_MOVIES = [
-  { title: "Interstellar", tag: "SCI-FI EPIC", accent: "#38bdf8" },
-  { title: "Avatar", tag: "FANTASY WORLD", accent: "#22d3ee" },
-  { title: "Mad Max: Fury Road", tag: "HIGH OCTANE", accent: "#facc15" },
-  { title: "John Wick", tag: "ACTION NOIR", accent: "#f43f5e" },
-  { title: "Gladiator", tag: "HISTORIC DRAMA", accent: "#f59e0b" },
-  { title: "The Avengers", tag: "HERO SAGA", accent: "#60a5fa" },
-  { title: "The Matrix", tag: "CYBER MYSTERY", accent: "#10b981" },
-  { title: "Guardians of the Galaxy", tag: "COSMIC ACTION", accent: "#ec4899" },
-  { title: "The Dark Knight", tag: "DARK THRILLER", accent: "#ef4444" },
-  { title: "Dune", tag: "DESERT SAGA", accent: "#fb923c" },
-  { title: "Inception", tag: "MIND-BENDER", accent: "#818cf8" },
+  {
+    title: "Interstellar",
+    tag: "SCI-FI EPIC",
+    accent: "#38bdf8",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BYzdjMDAxZGItMjI2My00ODA1LTlkNzItOWFjMDU5ZDJlYWY3XkEyXkFqcGc@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "Avatar",
+    tag: "FANTASY WORLD",
+    accent: "#22d3ee",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BNmQxNjZlZTctMWJiMC00NGMxLWJjNTctNTFiNjA1Njk3ZDQ5XkEyXkFqcGc@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "Mad Max: Fury Road",
+    tag: "HIGH OCTANE",
+    accent: "#facc15",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BN2EwM2I5OWMtMGQyMi00Zjg1LWJkNTctZTdjYTA4OGUwZjMyXkEyXkFqcGdeQXVyMTMxODk2OTU@._V1_SX300.jpg",
+  },
+  {
+    title: "John Wick",
+    tag: "ACTION NOIR",
+    accent: "#f43f5e",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BMTU2NjA1ODgzMF5BMl5BanBnXkFtZTgwMTM2MTI4MjE@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "Gladiator",
+    tag: "HISTORIC DRAMA",
+    accent: "#f59e0b",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BYWQ4YmNjYjEtOWE1Zi00Y2U4LWI4NTAtMTU0MjkxNWQ1ZmJiXkEyXkFqcGc@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "The Avengers",
+    tag: "HERO SAGA",
+    accent: "#60a5fa",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BNGE0YTVjNzUtNzJjOS00NGNlLTgxMzctZTY4YTE1Y2Y1ZTU4XkEyXkFqcGc@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "The Matrix",
+    tag: "CYBER MYSTERY",
+    accent: "#10b981",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BN2NmN2VhMTQtMDNiOS00NDlhLTliMjgtODE2ZTY0ODQyNDRhXkEyXkFqcGc@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "Guardians of the Galaxy",
+    tag: "COSMIC ACTION",
+    accent: "#ec4899",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BMTAwMjU5OTgxNjZeQTJeQWpwZ15BbWU4MDUxNDYxODEx._V1_SX300.jpg",
+  },
+  {
+    title: "The Dark Knight",
+    tag: "DARK THRILLER",
+    accent: "#ef4444",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BMTMxNTMwODM0NF5BMl5BanBnXkFtZTcwODAyMTk2Mw@@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
+  {
+    title: "Dune",
+    tag: "DESERT SAGA",
+    accent: "#fb923c",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BMDQ0NjgyN2YtNWViNS00YjA3LTkxNDktYzFkZTExZGMxZDkxXkEyXkFqcGdeQXVyODE5NzE3OTE@._V1_SX300.jpg",
+  },
+  {
+    title: "Inception",
+    tag: "MIND-BENDER",
+    accent: "#818cf8",
+    poster_url:
+      "https://m.media-amazon.com/images/M/MV5BMjAxMzY3NjcxNF5BMl5BanBnXkFtZTcwNTI5OTM0Mw@@._V1_QL75_UX380_CR0,0,380,562_.jpg",
+  },
   {
     title: "Wonder Woman",
     tag: "ACTION",
@@ -104,7 +151,6 @@ const RING_MOVIES = [
 
 const ORBIT_COUNT = RING_MOVIES.length - 1;
 
-/* ---------- Landscape: slots in stage units (stage width = DW) ---------- */
 function buildWideSlots(DW) {
   const cxs = DW / 2;
   const finger = {
@@ -165,10 +211,7 @@ function buildWideSlots(DW) {
   return { slots, finger };
 }
 
-/* ---------- Portrait screens: slots in real pixels ---------- */
 function buildTallSlots(cx, cy, uc, rxFactor) {
-  /* A little wider and taller than before: more space around the person
-     and more gap between neighbouring cards (portrait screens only). */
   const rx = 146 * rxFactor;
   const ry = 170;
   const slots = [
@@ -215,99 +258,88 @@ const C_CUT_SLICES = [
     id: "top",
     d: "M126 40 C98 22, 42 30, 42 74",
     color: "#ff3341",
-    dx: -22,
-    dy: -32,
-    rot: -14,
-    delay: 0.12,
+    dx: -24,
+    dy: -34,
+    rot: -15,
+    delay: 0.1,
   },
   {
     id: "mid",
     d: "M42 74 C42 84, 42 96, 42 106",
     color: "#e50914",
-    dx: -32,
+    dx: -36,
     dy: 0,
-    rot: -5,
-    delay: 0.42,
+    rot: -6,
+    delay: 0.38,
   },
   {
     id: "bot",
     d: "M42 106 C42 150, 98 158, 126 140",
     color: "#b80610",
-    dx: 22,
-    dy: 32,
-    rot: 14,
-    delay: 0.72,
+    dx: 24,
+    dy: 34,
+    rot: 15,
+    delay: 0.66,
   },
 ];
 
-/* ---------- One timeline for BOTH the picture and the sound ----------
-   Everything below is DERIVED from the C animation itself, so the picture
-   and the sound can never drift apart:
-
-   each slice of the C goes through three moments
-     1. BREAK   - the slice snaps away from the C   (a razor cut + a crack)
-     2. REJOIN  - the slice flies back, glowing      (a bright snap)
-     3. SURGE   - the slice rushes at the screen     (a whoosh)
-
-   The three surges then trigger the title:
-     surge 1 -> flash + shake + first drum hit
-     surge 2 -> "Cine" appears   + second drum hit
-     surge 3 -> "DNA" joins      + third hit and the chord
-*/
-const C_DUR = 2.55; // seconds, same value the C slices animate with
+const C_DUR = 2.4;
 const T_BREAK = C_CUT_SLICES.map((sl) => sl.delay);
-const T_REJOIN = T_BREAK.map((d) => d + C_DUR * 0.52);
-const T_SURGE = T_BREAK.map((d) => d + C_DUR * 0.78);
-/* A razor line crosses the middle 13% into its swipe (its easing curve) */
-const SLASH_DUR = 0.9;
+const T_REJOIN = T_BREAK.map((d) => d + C_DUR * 0.5);
+const T_SURGE = T_BREAK.map((d) => d + C_DUR * 0.76);
+const SLASH_DUR = 0.82;
 const SLASH_LEAD = SLASH_DUR * 0.131;
 
+// Exact timestamp when each shiny bar crosses the C center
+const BAR_CUT_TIMES = T_BREAK.map((b) =>
+  Math.max(0.02, b - SLASH_LEAD + SLASH_DUR * 0.26),
+);
+
 const TL = {
-  cut1: T_BREAK[0],
-  cut2: T_BREAK[1],
-  cut3: T_BREAK[2],
-  impact: T_SURGE[0], // surge 1: flash, shake, first drum hit
-  reveal: T_SURGE[1], // surge 2: "Cine" appears
-  dna: T_SURGE[2], // surge 3: "DNA" joins
-  ai: T_SURGE[2] + 0.75, // "AI" lands
-  sub: T_SURGE[2] + 1.15, // subtitle
-  fadeOut: 6.0, // content fades to black
-  navigate: 6.6,
+  cut1: BAR_CUT_TIMES[0],
+  cut2: BAR_CUT_TIMES[1],
+  cut3: BAR_CUT_TIMES[2],
+  impact: T_SURGE[0],
+  reveal: T_SURGE[1],
+  dna: T_SURGE[2],
+  ai: T_SURGE[2] + 0.65,
+  sub: T_SURGE[2] + 1.0,
+  fadeOut: 5.55,
+  navigate: 6.1,
 };
 
-/* Razor lines: one for each break, crossing the C exactly as it breaks */
 const SLASHES = [
   {
-    top: null,
+    top: "44%",
     rz: "-24deg",
-    h: 3,
-    via: "via-rose-200",
-    glow: "0 0 24px rgba(255,65,80,0.95)",
+    h: 3.5,
+    via: "via-rose-100",
+    glow: "0 0 28px rgba(255,65,80,0.98), 0 0 12px rgba(255,255,255,0.8)",
   },
   {
     top: "54%",
     rz: "-24deg",
-    h: 2,
-    via: "via-sky-200/80",
-    glow: "0 0 18px rgba(125,211,252,0.85)",
+    h: 2.5,
+    via: "via-sky-100",
+    glow: "0 0 22px rgba(56,189,248,0.92), 0 0 10px rgba(255,255,255,0.75)",
   },
   {
-    top: "46%",
+    top: "47%",
     rz: "21deg",
-    h: 2.5,
-    via: "via-rose-100",
-    glow: "0 0 22px rgba(255,140,150,0.9)",
+    h: 3,
+    via: "via-amber-100",
+    glow: "0 0 26px rgba(251,113,133,0.95), 0 0 12px rgba(255,255,255,0.8)",
   },
 ];
 const BREAK_RING_COLORS = [
-  "rgba(255,90,100,0.9)",
-  "rgba(255,255,255,0.75)",
-  "rgba(125,211,252,0.85)",
+  "rgba(255,90,100,0.95)",
+  "rgba(125,211,252,0.9)",
+  "rgba(255,220,225,0.92)",
 ];
 const SURGE_RING_COLORS = [
-  "rgba(255,70,85,0.8)",
-  "rgba(255,150,160,0.7)",
-  "rgba(125,211,252,0.8)",
+  "rgba(255,70,85,0.85)",
+  "rgba(56,189,248,0.85)",
+  "rgba(167,139,250,0.85)",
 ];
 
 function upgradeHD(url) {
@@ -317,14 +349,25 @@ function upgradeHD(url) {
     .replace("600x600bb", "1200x1200bb");
 }
 
-function playCineDnaSound() {
+async function playCineDnaSound(onReadyCtx, getAnimStartTime) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return null;
     const ctx = new AudioCtx();
+    onReadyCtx?.(ctx);
+
     if (ctx.state === "suspended") {
-      ctx.resume();
+      await ctx.resume().catch(() => {});
     }
+
+    // Align audio timeline to the exact animation frame when visuals started painting
+    const animStartMs = getAnimStartTime?.();
+    const elapsedSec =
+      typeof animStartMs === "number"
+        ? Math.max(0, (performance.now() - animStartMs) / 1000)
+        : 0;
+    const baseTime = ctx.currentTime - elapsedSec;
+    const at = (x) => Math.max(ctx.currentTime, baseTime + Math.max(0, x));
 
     const compressor = ctx.createDynamicsCompressor();
     compressor.threshold.setValueAtTime(-9, ctx.currentTime);
@@ -334,14 +377,10 @@ function playCineDnaSound() {
     compressor.release.setValueAtTime(0.42, ctx.currentTime);
 
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(1.9, ctx.currentTime);
+    masterGain.gain.setValueAtTime(2.1, ctx.currentTime);
     compressor.connect(masterGain);
     masterGain.connect(ctx.destination);
 
-    const now = ctx.currentTime;
-    const at = (x) => now + x;
-
-    /* one shared noise buffer for every whoosh, crack and swell */
     const noiseBuf = ctx.createBuffer(
       1,
       Math.floor(ctx.sampleRate * 2),
@@ -350,7 +389,6 @@ function playCineDnaSound() {
     const nd = noiseBuf.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
-    /* filtered noise: swishes, cracks, whooshes */
     const noiseHit = (
       t,
       dur,
@@ -374,7 +412,6 @@ function playCineDnaSound() {
       src.stop(t + dur + 0.03);
     };
 
-    /* a single pitched note: pings, thumps, bells */
     const tone = (
       t,
       freq,
@@ -436,149 +473,135 @@ function playCineDnaSound() {
       sub.stop(startTime + duration + 0.03);
     };
 
-    /* ---- 1. EACH BREAK: a razor swish into a crack, a thump and glass ---- */
-    T_BREAK.forEach((b, i) => {
-      const k = 1 + i * 0.22; // every cut is a little higher than the last
-      const sStart = Math.max(0.01, b - 0.16);
-      // swish that arrives exactly as the razor line crosses the C
-      noiseHit(at(sStart), b + 0.06 - sStart, {
-        f0: 700 * k,
-        f1: 6400 * k,
-        q: 5.5,
-        peak: 0.2,
-        attack: Math.max(0.03, b - 0.012 - sStart),
+    // Dedicated shiny-bar cut sound right when each of the 3 bars slices across
+    const playShinyBarCut = (cutT, i) => {
+      const k = 1 + i * 0.24;
+      noiseHit(at(cutT - 0.08), 0.13, {
+        type: "bandpass",
+        f0: 1500 * k,
+        f1: 7600 * k,
+        q: 6.5,
+        peak: 0.38,
+        attack: 0.015,
       });
-      // the crack at the instant the slice snaps away
-      noiseHit(at(b), 0.3, {
-        f0: 3400 * k,
-        f1: 1300 * k,
-        q: 2.4,
-        peak: 0.46,
-        attack: 0.004,
+      noiseHit(at(cutT), 0.24, {
+        type: "highpass",
+        f0: 2500 * k,
+        f1: 950,
+        q: 1.8,
+        peak: 0.6,
+        attack: 0.002,
       });
-      noiseHit(at(b), 0.16, {
-        type: "lowpass",
-        f0: 1100,
-        f1: 180,
-        q: 0.8,
-        peak: 0.5,
-        attack: 0.003,
+      tone(at(cutT), 240 * k, 0.15, 0.62, {
+        type: "triangle",
+        f1: 52,
+        attack: 0.002,
       });
-      tone(at(b), 175, 0.18, 0.55, { f1: 48, attack: 0.003 });
-      // little shards of glass
-      [3150, 4200, 5350].forEach((f, j) =>
+      [3520, 4820, 6340].forEach((f, j) =>
         tone(
-          at(b + 0.004 + j * 0.011),
-          f * k * (1 + j * 0.012),
-          0.34 + j * 0.07,
-          0.065,
-          { attack: 0.002 },
+          at(cutT + j * 0.01),
+          f * k * (1 + j * 0.015),
+          0.28 + j * 0.05,
+          0.1,
+          { type: "sine", attack: 0.002 },
         ),
       );
-      // the blade ringing
-      tone(at(b + 0.01), 1980 * k, 0.26, 0.12, {
-        type: i % 2 ? "triangle" : "sine",
-        f1: 1214 * k,
-        attack: 0.012,
-      });
+    };
+
+    BAR_CUT_TIMES.forEach((cutT, i) => {
+      playShinyBarCut(cutT, i);
     });
 
-    /* ---- 2. SLICES DRIFT APART: rising tension, peaking as the C surges ---- */
     const tensionOsc = ctx.createOscillator();
     const tensionFilter = ctx.createBiquadFilter();
     const tensionGain = ctx.createGain();
 
     tensionOsc.type = "sawtooth";
-    tensionOsc.frequency.setValueAtTime(55, at(T_BREAK[0]));
+    tensionOsc.frequency.setValueAtTime(55, at(BAR_CUT_TIMES[0]));
     tensionOsc.frequency.exponentialRampToValueAtTime(
-      196,
+      208,
       at(TL.impact - 0.02),
     );
 
     tensionFilter.type = "bandpass";
-    tensionFilter.Q.setValueAtTime(4.8, at(T_BREAK[0]));
-    tensionFilter.frequency.setValueAtTime(180, at(T_BREAK[0]));
+    tensionFilter.Q.setValueAtTime(5.0, at(BAR_CUT_TIMES[0]));
+    tensionFilter.frequency.setValueAtTime(190, at(BAR_CUT_TIMES[0]));
     tensionFilter.frequency.exponentialRampToValueAtTime(
-      1520,
+      1640,
       at(TL.impact - 0.02),
     );
 
-    tensionGain.gain.setValueAtTime(0.0005, at(T_BREAK[0]));
-    tensionGain.gain.linearRampToValueAtTime(0.16, at(TL.impact - 0.55));
+    tensionGain.gain.setValueAtTime(0.0005, at(BAR_CUT_TIMES[0]));
+    tensionGain.gain.linearRampToValueAtTime(0.18, at(TL.impact - 0.45));
     tensionGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.impact + 0.04));
 
     tensionOsc.connect(tensionFilter);
     tensionFilter.connect(tensionGain);
     tensionGain.connect(compressor);
-    tensionOsc.start(at(T_BREAK[0]));
+    tensionOsc.start(at(BAR_CUT_TIMES[0]));
     tensionOsc.stop(at(TL.impact + 0.07));
 
-    /* ---- 3. EACH REJOIN: a bright magnetic snap (A - D - G, rising) ---- */
     T_REJOIN.forEach((r, i) => {
       const f = [880, 1174.66, 1567.98][i];
-      noiseHit(at(r - 0.12), 0.16, {
-        f0: 500,
-        f1: 3600,
-        q: 3.6,
-        peak: 0.15,
-        attack: 0.1,
+      noiseHit(at(r - 0.11), 0.15, {
+        f0: 550,
+        f1: 3900,
+        q: 3.8,
+        peak: 0.16,
+        attack: 0.09,
       });
-      tone(at(r), f, 0.55, 0.12);
-      tone(at(r), f * 2, 0.38, 0.045, { type: "triangle" });
-      tone(at(r), 110 * (1 + i * 0.12), 0.2, 0.3, { f1: 70, attack: 0.004 });
+      tone(at(r), f, 0.55, 0.13);
+      tone(at(r), f * 2, 0.38, 0.05, { type: "triangle" });
+      tone(at(r), 116 * (1 + i * 0.12), 0.2, 0.32, { f1: 72, attack: 0.004 });
     });
 
-    /* ---- 4. EACH SURGE: the C rushes at you (whoosh + sub boom) ---- */
     T_SURGE.forEach((sg, i) => {
       const k = 1 + i * 0.17;
-      noiseHit(at(sg - 0.07), 0.7, {
-        f0: 240 * k,
-        f1: 4200 * k,
+      noiseHit(at(sg - 0.06), 0.65, {
+        f0: 260 * k,
+        f1: 4500 * k,
         q: 2.6,
-        peak: 0.38,
-        attack: 0.17,
+        peak: 0.4,
+        attack: 0.15,
       });
-      tone(at(sg), 92, 0.55, 0.42, { f1: 38, attack: 0.01 });
+      tone(at(sg), 96, 0.52, 0.45, { f1: 38, attack: 0.008 });
     });
 
-    /* ---- 5. THE THREE HITS that open the title ---- */
-    tudumHit(at(TL.impact), 152, 52, 0.45, 0.96);
-    tudumHit(at(TL.reveal), 110, 29, 2.05, 1.0);
-    tudumHit(at(TL.dna), 128, 40, 0.9, 0.8);
+    tudumHit(at(TL.impact), 156, 52, 0.45, 0.98);
+    tudumHit(at(TL.reveal), 110, 29, 1.95, 1.0);
+    tudumHit(at(TL.dna), 132, 40, 0.85, 0.85);
 
-    /* ---- 6. "CINE" appears: a long air swell opens with it ---- */
     const swell = ctx.createBufferSource();
     swell.buffer = noiseBuf;
     const swellFilter = ctx.createBiquadFilter();
     swellFilter.type = "bandpass";
-    swellFilter.Q.setValueAtTime(3.6, at(TL.reveal));
-    swellFilter.frequency.setValueAtTime(200, at(TL.reveal));
+    swellFilter.Q.setValueAtTime(3.8, at(TL.reveal));
+    swellFilter.frequency.setValueAtTime(220, at(TL.reveal));
     swellFilter.frequency.exponentialRampToValueAtTime(
-      2850,
-      at(TL.reveal + 0.7),
+      3100,
+      at(TL.reveal + 0.65),
     );
     swellFilter.frequency.exponentialRampToValueAtTime(
-      330,
-      at(TL.reveal + 1.37),
+      340,
+      at(TL.reveal + 1.32),
     );
     const swellGain = ctx.createGain();
     swellGain.gain.setValueAtTime(0.0001, at(TL.reveal));
-    swellGain.gain.linearRampToValueAtTime(0.3, at(TL.reveal + 0.65));
-    swellGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.reveal + 1.4));
+    swellGain.gain.linearRampToValueAtTime(0.32, at(TL.reveal + 0.6));
+    swellGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.reveal + 1.35));
     swell.connect(swellFilter);
     swellFilter.connect(swellGain);
     swellGain.connect(compressor);
     swell.start(at(TL.reveal), 0.3);
-    swell.stop(at(TL.reveal + 1.43));
+    swell.stop(at(TL.reveal + 1.38));
 
-    /* ---- 7. CHORD: lands note by note with "Cine" and "DNA" ---- */
     const chordNotes = [
-      { freq: 65.41, type: "sine", peak: 0.135, delay: TL.reveal + 0.1 },
-      { freq: 130.81, type: "sawtooth", peak: 0.078, delay: TL.reveal + 0.2 },
-      { freq: 196.0, type: "triangle", peak: 0.072, delay: TL.dna + 0.02 },
-      { freq: 246.94, type: "sawtooth", peak: 0.054, delay: TL.dna + 0.11 },
-      { freq: 293.66, type: "triangle", peak: 0.054, delay: TL.dna + 0.2 },
-      { freq: 392.0, type: "sine", peak: 0.06, delay: TL.ai },
+      { freq: 65.41, type: "sine", peak: 0.14, delay: TL.reveal + 0.08 },
+      { freq: 130.81, type: "sawtooth", peak: 0.082, delay: TL.reveal + 0.18 },
+      { freq: 196.0, type: "triangle", peak: 0.075, delay: TL.dna + 0.02 },
+      { freq: 246.94, type: "sawtooth", peak: 0.056, delay: TL.dna + 0.1 },
+      { freq: 293.66, type: "triangle", peak: 0.056, delay: TL.dna + 0.18 },
+      { freq: 392.0, type: "sine", peak: 0.065, delay: TL.ai },
     ];
 
     chordNotes.forEach(({ freq, type, peak, delay }) => {
@@ -590,52 +613,40 @@ function playCineDnaSound() {
       osc.frequency.setValueAtTime(freq, at(delay));
 
       lpf.type = "lowpass";
-      lpf.frequency.setValueAtTime(220, at(delay));
-      lpf.frequency.exponentialRampToValueAtTime(3100, at(delay + 1.65));
-      lpf.frequency.exponentialRampToValueAtTime(880, at(TL.fadeOut + 0.45));
+      lpf.frequency.setValueAtTime(240, at(delay));
+      lpf.frequency.exponentialRampToValueAtTime(3400, at(delay + 1.5));
+      lpf.frequency.exponentialRampToValueAtTime(920, at(TL.fadeOut + 0.4));
 
       gain.gain.setValueAtTime(0.0001, at(delay));
-      gain.gain.linearRampToValueAtTime(peak, at(delay + 1.1));
-      gain.gain.exponentialRampToValueAtTime(0.0001, at(TL.fadeOut + 0.5));
+      gain.gain.linearRampToValueAtTime(peak, at(delay + 1.0));
+      gain.gain.exponentialRampToValueAtTime(0.0001, at(TL.fadeOut + 0.45));
 
       osc.connect(lpf);
       lpf.connect(gain);
       gain.connect(compressor);
 
       osc.start(at(delay));
-      osc.stop(at(TL.fadeOut + 0.55));
+      osc.stop(at(TL.fadeOut + 0.5));
     });
 
-    /* ---- 8. "AI" lands: a small bell sparkle on the same beat ---- */
-    tone(at(TL.ai), 784, 1.2, 0.08, { attack: 0.004 });
+    tone(at(TL.ai), 784, 1.15, 0.085, { attack: 0.004 });
     [1568, 2093, 2637].forEach((f, j) =>
-      tone(at(TL.ai + j * 0.09), f, 0.9, 0.06, { attack: 0.004 }),
+      tone(at(TL.ai + j * 0.08), f, 0.88, 0.065, { attack: 0.004 }),
     );
 
-    /* ---- 9. Subtitle: a soft breath of air under the letters ---- */
-    noiseHit(at(TL.sub), 1.6, {
-      f0: 5200,
-      f1: 7800,
+    noiseHit(at(TL.sub), 1.45, {
+      f0: 5400,
+      f1: 8000,
       q: 1.2,
-      peak: 0.025,
-      attack: 0.9,
+      peak: 0.028,
+      attack: 0.8,
     });
 
-    /* Free the audio engine once the sound is over */
-    setTimeout(
-      () => {
-        ctx.close?.().catch(() => {});
-      },
-      (TL.navigate + 1) * 1000,
-    );
+    return ctx;
   } catch {
-    // Ignore audio errors
+    return null;
   }
 }
-
-/* ------------------------------------------------------------------ */
-/* One movie card on the orbit (used by both layouts)                  */
-/* ------------------------------------------------------------------ */
 
 const CARD_STYLE = {
   wide: {
@@ -673,7 +684,7 @@ function OrbitCard({ movie, poster, slot, variant, k, onSelect }) {
   const spot = Boolean(slot.spot);
   const cardMovie = {
     ...movie,
-    poster_url: poster || movie.poster_url || null,
+    poster_url: poster || upgradeHD(movie.poster_url) || null,
   };
 
   return (
@@ -741,7 +752,6 @@ function OrbitCard({ movie, poster, slot, variant, k, onSelect }) {
   );
 }
 
-/* Rings that pulse out of the fingertip */
 function Ripples({ x, y, k }) {
   const base = { width: 78 * k, height: 20 * k };
   return (
@@ -801,8 +811,6 @@ function Portrait({ photoError, onError, style, wide }) {
   );
 }
 
-/* ================================================================== */
-
 const PAGE_CSS = `
 @keyframes rippleWave {
   0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; }
@@ -811,16 +819,16 @@ const PAGE_CSS = `
 @keyframes cSlowBreakCut {
   0% { transform: translate(0,0) rotate(0deg) scale(1); opacity: 1; }
   52% {
-    transform: translate(var(--slice-dx, -22px), var(--slice-dy, -32px)) rotate(var(--slice-rot, -14deg)) scale(1.09);
+    transform: translate(var(--slice-dx, -24px), var(--slice-dy, -34px)) rotate(var(--slice-rot, -15deg)) scale(1.11);
     opacity: 1;
-    filter: brightness(1.42) drop-shadow(0 0 34px rgba(255, 51, 65, 0.95));
+    filter: brightness(1.48) drop-shadow(0 0 38px rgba(255, 51, 65, 0.98));
   }
   78% {
-    transform: translate(0,0) rotate(0deg) scale(1.22);
+    transform: translate(0,0) rotate(0deg) scale(1.24);
     opacity: 1;
-    filter: brightness(1.58) drop-shadow(0 0 58px rgba(255, 51, 65, 0.98));
+    filter: brightness(1.65) drop-shadow(0 0 64px rgba(255, 51, 65, 1));
   }
-  100% { transform: translate(0,0) rotate(0deg) scale(6.8); opacity: 0; filter: blur(12px); }
+  100% { transform: translate(0,0) rotate(0deg) scale(7.2); opacity: 0; filter: blur(12px); }
 }
 @keyframes slowRazorSlash {
   0% { transform: translateX(-140%) rotate(var(--rz, -24deg)); opacity: 0; }
@@ -828,46 +836,55 @@ const PAGE_CSS = `
   100% { transform: translateX(140%) rotate(var(--rz, -24deg)); opacity: 0; }
 }
 @keyframes breakRing {
-  0% { transform: scale(.3); opacity: .95; }
-  100% { transform: scale(2.7); opacity: 0; }
+  0% { transform: scale(.3); opacity: .98; }
+  100% { transform: scale(2.85); opacity: 0; }
 }
 @keyframes rejoinPulse {
   0% { transform: scale(.35); opacity: 0; }
-  35% { opacity: .9; }
-  100% { transform: scale(1.5); opacity: 0; }
+  35% { opacity: .95; }
+  100% { transform: scale(1.55); opacity: 0; }
 }
 @keyframes surgeRing {
-  0% { transform: scale(.4); opacity: .8; }
-  100% { transform: scale(5.2); opacity: 0; }
+  0% { transform: scale(.4); opacity: .88; }
+  100% { transform: scale(5.4); opacity: 0; }
 }
 @keyframes cinemaGraceAura {
   0% { opacity: 0; transform: scale(0.55); }
-  45% { opacity: 0.85; transform: scale(1.16); }
-  100% { opacity: 0; transform: scale(1.85); }
+  45% { opacity: 0.92; transform: scale(1.2); }
+  100% { opacity: 0; transform: scale(1.9); }
 }
 @keyframes dnaBackdropShine {
   0% { opacity: 0; transform: scale(0.84) rotate(0deg); }
-  45% { opacity: 0.95; transform: scale(1.04) rotate(8deg); }
-  100% { opacity: 0.72; transform: scale(1.14) rotate(16deg); }
+  45% { opacity: 1; transform: scale(1.06) rotate(10deg); }
+  100% { opacity: 0.78; transform: scale(1.16) rotate(18deg); }
+}
+@keyframes anamorphicBeam {
+  0% { opacity: 0; transform: scaleX(0.25); filter: blur(10px); }
+  35% { opacity: 0.9; transform: scaleX(1.08); filter: blur(2px); }
+  100% { opacity: 0; transform: scaleX(1.45); filter: blur(14px); }
 }
 @keyframes cineSlowJoin {
-  0% { opacity: 0; transform: translateX(-40px) scale(0.92); filter: blur(12px); }
-  55% { opacity: 0.82; transform: translateX(-11px) scale(0.98); filter: blur(3px); }
+  0% { opacity: 0; transform: translateX(-44px) scale(0.92); filter: blur(12px); }
+  55% { opacity: 0.85; transform: translateX(-11px) scale(0.99); filter: blur(2px); }
   100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
 }
 @keyframes dnaSlowJoin {
-  0% { opacity: 0; transform: translateX(50px) scale(0.9); filter: blur(14px); }
-  50% { opacity: 0.74; transform: translateX(15px) scale(0.97); filter: blur(4px); }
+  0% { opacity: 0; transform: translateX(52px) scale(0.9); filter: blur(14px); }
+  50% { opacity: 0.78; transform: translateX(15px) scale(0.98); filter: blur(3px); }
   100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
 }
 @keyframes cineDnaAiReveal {
-  0% { opacity: 0; transform: translateY(14px) scale(0.82); filter: blur(10px); }
-  65% { opacity: 0.9; transform: translateY(3px) scale(1.03); filter: blur(1px); }
+  0% { opacity: 0; transform: translateY(16px) scale(0.8); filter: blur(10px); }
+  65% { opacity: 0.92; transform: translateY(2px) scale(1.04); filter: blur(1px); }
   100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
 }
+@keyframes topWelcomeReveal {
+  0% { opacity: 0; transform: translate(-50%, -18px) scale(0.92); filter: blur(8px); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+}
 @keyframes subFade {
-  0% { opacity: 0; letter-spacing: 0.48em; }
-  100% { opacity: 1; letter-spacing: 0.28em; }
+  0% { opacity: 0; letter-spacing: 0.5em; }
+  100% { opacity: 1; letter-spacing: 0.3em; }
 }
 @keyframes spotGlow { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
 @keyframes ambientDrift {
@@ -878,22 +895,21 @@ const PAGE_CSS = `
 @keyframes launchOut { from { opacity: 1; } to { opacity: 0; } }
 @keyframes impactFlash {
   0% { opacity: 0; transform: scale(.4); }
-  12% { opacity: .95; }
-  100% { opacity: 0; transform: scale(2.4); }
+  12% { opacity: .98; }
+  100% { opacity: 0; transform: scale(2.5); }
 }
 @keyframes impactShake {
   0%, 100% { transform: translate(0,0) scale(1); }
-  18% { transform: translate(-5px, 3px) scale(1.012); }
-  36% { transform: translate(4px, -3px) scale(1.016); }
+  18% { transform: translate(-6px, 3px) scale(1.014); }
+  36% { transform: translate(5px, -3px) scale(1.018); }
   54% { transform: translate(-3px, 2px) scale(1.008); }
   74% { transform: translate(2px, -1px) scale(1.004); }
 }
 @keyframes aiPulse {
-  0%, 100% { box-shadow: 0 0 36px rgba(56,189,248,.55), inset 0 1px 0 rgba(255,255,255,.35); }
-  50% { box-shadow: 0 0 60px rgba(56,189,248,.85), inset 0 1px 0 rgba(255,255,255,.5); }
+  0%, 100% { box-shadow: 0 0 40px rgba(56,189,248,.62), 0 0 18px rgba(229,9,20,.25), inset 0 1px 0 rgba(255,255,255,.4); }
+  50% { box-shadow: 0 0 68px rgba(56,189,248,.92), 0 0 28px rgba(129,140,248,.4), inset 0 1px 0 rgba(255,255,255,.55); }
 }
 
-/* ---------- Header and footer: always glued to the screen edges ---------- */
 .gs-header, .gs-footer { position: absolute; left: 0; right: 0; z-index: 40; }
 .gs-header { top: 0; display: flex; align-items: center; justify-content: space-between; }
 .gs-footer { bottom: 0; display: flex; }
@@ -962,10 +978,16 @@ const PAGE_CSS = `
 }
 `;
 
-export default function GetStartedPage({ targetPath = "/discover" }) {
+export default function GetStartedPage({
+  targetPath = "/discover",
+  onAnimationComplete,
+}) {
   const navigate = useNavigate();
+  const { user, isGuest, displayName } = useAuth();
   const [posters, setPosters] = useState({});
   const [activeIdx, setActiveIdx] = useState(0);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [welcomeName, setWelcomeName] = useState("");
   const [launching, setLaunching] = useState(false);
   const [photoError, setPhotoError] = useState(false);
   const [view, setView] = useState(() => ({
@@ -976,6 +998,8 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
 
   const fetchedRef = useRef(false);
   const navTimerRef = useRef(null);
+  const audioCtxRef = useRef(null);
+  const animStartTimeRef = useRef(null);
   const headerRef = useRef(null);
   const footerRef = useRef(null);
 
@@ -986,7 +1010,15 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
     [],
   );
 
-  /* Follow the real screen size (including phone address-bar changes) */
+  const cleanupLaunch = useCallback(() => {
+    clearTimeout(navTimerRef.current);
+    animStartTimeRef.current = null;
+    if (audioCtxRef.current) {
+      audioCtxRef.current.close?.().catch(() => {});
+      audioCtxRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     const update = () =>
       setView((p) =>
@@ -1005,7 +1037,6 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
     };
   }, []);
 
-  /* Measure the real header / footer so the middle fills exactly the gap */
   useEffect(() => {
     const h = headerRef.current;
     const f = footerRef.current;
@@ -1042,7 +1073,6 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
     });
   }, []);
 
-  // Carousel rotation
   useEffect(() => {
     if (launching) return;
     const timer = setInterval(() => {
@@ -1051,35 +1081,80 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
     return () => clearInterval(timer);
   }, [launching]);
 
-  useEffect(() => () => clearTimeout(navTimerRef.current), []);
+  useEffect(() => () => cleanupLaunch(), [cleanupLaunch]);
+
+  // Unified entry animation for Sign Up, Sign In, and Guest
+  const startCineDnaAnimation = useCallback(
+    (resolvedName) => {
+      if (launching) return;
+      cleanupLaunch();
+      const label =
+        (typeof resolvedName === "string" && resolvedName.trim()) ||
+        (typeof resolvedName === "object" &&
+          (resolvedName?.displayName ||
+            resolvedName?.username ||
+            resolvedName?.name)) ||
+        displayName ||
+        (isGuest ? "Guest" : "Cinephile");
+
+      const startNow = performance.now();
+      animStartTimeRef.current = startNow;
+
+      setAuthOpen(false);
+      setWelcomeName(label);
+      setLaunching(true);
+
+      const totalDelayMs = reduced ? 1050 : TL.navigate * 1000;
+      if (!reduced) {
+        requestAnimationFrame(() => {
+          animStartTimeRef.current = performance.now();
+        });
+        playCineDnaSound(
+          (ctx) => {
+            audioCtxRef.current = ctx;
+          },
+          () => animStartTimeRef.current ?? startNow,
+        );
+      }
+
+      navTimerRef.current = setTimeout(() => {
+        try {
+          sessionStorage.setItem("cinedna_entered", "true");
+        } catch {
+          // Ignore storage error
+        }
+        onAnimationComplete?.();
+        navigate(targetPath || "/discover", { replace: true });
+      }, totalDelayMs);
+    },
+    [
+      launching,
+      cleanupLaunch,
+      displayName,
+      isGuest,
+      reduced,
+      onAnimationComplete,
+      navigate,
+      targetPath,
+    ],
+  );
 
   const handleGetStarted = () => {
     if (launching) return;
-    setLaunching(true);
-    if (!reduced) playCineDnaSound();
-
-    try {
-      sessionStorage.setItem("cinedna_entered", "true");
-    } catch {
-      // Ignore storage error
+    if (user || isGuest) {
+      startCineDnaAnimation(displayName || (isGuest ? "Guest" : "Cinephile"));
+      return;
     }
-
-    navTimerRef.current = setTimeout(
-      () => navigate(targetPath || "/discover", { replace: true }),
-      reduced ? 1100 : TL.navigate * 1000,
-    );
+    setAuthOpen(true);
   };
 
-  /* ------------------------------ geometry ------------------------------ */
   const aspect = view.w / Math.max(1, view.h);
   const wide = aspect >= WIDE_ASPECT;
   const u = wide ? view.h / DESIGN_H : Math.min(view.w / 390, view.h / 780);
 
-  /* Landscape: stage is DESIGN_H tall and stretches to the screen width */
   const DW = view.w / u;
   const wideGeo = useMemo(() => (wide ? buildWideSlots(DW) : null), [wide, DW]);
 
-  /* Portrait: fill the gap between the real header and footer */
   const hT = chrome?.hT ?? 46 * u;
   const fH = chrome?.fH ?? 190 * u;
   const regionH = Math.max(200, view.h - hT - fH);
@@ -1121,7 +1196,17 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
     >
       <style>{PAGE_CSS}</style>
 
-      {/* Full-bleed background: crimson left spotlight, sapphire right glow, grid & vignette */}
+      {/* Sign Up / Sign In / Guest Modal — all three routes enter startCineDnaAnimation */}
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onAuthSuccess={(nameFromAuth) => startCineDnaAnimation(nameFromAuth)}
+        onGuestSuccess={(guestName) =>
+          startCineDnaAnimation(guestName || "Guest")
+        }
+      />
+
+      {/* Full-bleed background */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 h-screen w-screen"
@@ -1159,7 +1244,7 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
         }}
       />
 
-      {/* ================= HEADER: always at the very top ================= */}
+      {/* HEADER */}
       <header ref={headerRef} className="gs-header">
         <div className="gs-logo">
           <span className="gs-dot" />
@@ -1177,7 +1262,7 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
         </div>
       </header>
 
-      {/* ============ MIDDLE: portrait + circle of movie cards ============ */}
+      {/* MIDDLE */}
       {wide && wideGeo ? (
         <div
           className="absolute top-0 left-0 z-10"
@@ -1190,7 +1275,6 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
         >
           {showDecor && (
             <>
-              {/* Left: DNA double helix + big CINED watermark */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 140 220"
@@ -1259,7 +1343,6 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
                 CINED
               </span>
 
-              {/* Right: glowing blue swoop + bold red C (pinned to the right edge) */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 1024 576"
@@ -1333,7 +1416,6 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
             </>
           )}
 
-          {/* Portrait: always centred */}
           <Portrait
             wide
             photoError={photoError}
@@ -1346,10 +1428,8 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
             }}
           />
 
-          {/* Circle of movies around the person */}
           {cards(wideGeo.slots, "wide", 1)}
 
-          {/* Glow behind the raised finger */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute z-[18] rounded-full blur-md"
@@ -1365,7 +1445,6 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
           />
           <Ripples x={wideGeo.finger.x} y={wideGeo.finger.y + 12} k={1} />
 
-          {/* Bottom fade so the footer reads cleanly */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 bottom-0 z-[28]"
@@ -1406,7 +1485,7 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
         </div>
       )}
 
-      {/* ================= FOOTER: always at the very bottom ================= */}
+      {/* FOOTER */}
       <footer ref={footerRef} className="gs-footer">
         <div className="gs-copy">
           <span aria-hidden="true" className="gs-bar" />
@@ -1447,18 +1526,42 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
         </div>
       </footer>
 
-      {/* ===== Launch: slow C break & cut -> CineDNA AI reveal (synced to the sound) ===== */}
+      {/* ===== Launch: 3 shiny cut bars synced with sound -> Top-Center Welcome Username + CineDNA AI reveal ===== */}
       {launching && (
         <div
           className="gs-launch fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#010204]"
-          style={{ animation: "launchIn .45s ease-out both" }}
+          style={{ animation: "launchIn .4s ease-out both" }}
         >
+          {/* Top-Center Welcome <username> */}
+          <div
+            style={{
+              animation: `topWelcomeReveal 1.05s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both, launchOut .5s ease-in ${TL.fadeOut}s both`,
+            }}
+            className="fixed top-6 left-1/2 z-20 flex items-center gap-2 rounded-full border border-sky-300/40 bg-[#0a1020]/90 px-5 py-1.5 text-sm font-bold tracking-wider text-sky-200 shadow-[0_0_32px_rgba(56,189,248,0.45)] backdrop-blur-md sm:text-base"
+          >
+            <span>Welcome</span>
+            <span className="text-white">{welcomeName || "Guest"}</span>
+          </div>
+
           <div
             className="absolute inset-0 flex flex-col items-center justify-center"
             style={{
-              animation: `launchOut .6s ease-in ${TL.fadeOut}s both, impactShake .55s ease-out ${TL.impact}s both`,
+              animation: `launchOut .55s ease-in ${TL.fadeOut}s both, impactShake .55s ease-out ${TL.impact}s both`,
             }}
           >
+            {/* Anamorphic cinema light flare across the frame */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute h-[3px] w-[110vw] opacity-0"
+              style={{
+                animation: `anamorphicBeam 1.25s cubic-bezier(0.22,1,0.36,1) ${TL.impact}s both`,
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(255,70,85,0.65) 22%, rgba(255,255,255,0.98) 50%, rgba(56,189,248,0.75) 78%, transparent 100%)",
+                boxShadow:
+                  "0 0 38px rgba(56,189,248,0.8), 0 0 64px rgba(229,9,20,0.55)",
+              }}
+            />
+
             {/* Flash on the first drum hit */}
             <div
               aria-hidden="true"
@@ -1466,7 +1569,7 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
               style={{
                 animation: `impactFlash 1s ease-out ${TL.impact}s both`,
                 background:
-                  "radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,70,80,0.55) 30%, rgba(56,189,248,0.2) 60%, transparent 72%)",
+                  "radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(255,70,80,0.6) 30%, rgba(56,189,248,0.24) 60%, transparent 72%)",
               }}
             />
 
@@ -1474,11 +1577,11 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
             <div
               aria-hidden="true"
               style={{
-                animation: `dnaBackdropShine 3.2s cubic-bezier(0.22,1,0.36,1) ${TL.reveal - 0.1}s both`,
+                animation: `dnaBackdropShine 3.0s cubic-bezier(0.22,1,0.36,1) ${TL.reveal - 0.1}s both`,
                 background: `
-                  radial-gradient(circle at 38% 48%, rgba(229,9,20,0.44), transparent 56%),
-                  radial-gradient(circle at 64% 52%, rgba(56,189,248,0.36), transparent 58%),
-                  radial-gradient(circle at 50% 50%, rgba(129,140,248,0.22), transparent 68%)
+                  radial-gradient(circle at 38% 48%, rgba(229,9,20,0.5), transparent 56%),
+                  radial-gradient(circle at 64% 52%, rgba(56,189,248,0.42), transparent 58%),
+                  radial-gradient(circle at 50% 50%, rgba(129,140,248,0.26), transparent 68%)
                 `,
               }}
               className="pointer-events-none absolute h-[min(620px,90vh)] w-[min(820px,100vw)] rounded-full opacity-0 blur-3xl"
@@ -1487,9 +1590,9 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
             <div
               aria-hidden="true"
               style={{
-                animation: `dnaBackdropShine 3.6s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both`,
+                animation: `dnaBackdropShine 3.4s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both`,
                 background:
-                  "conic-gradient(from 180deg at 50% 50%, rgba(229,9,20,0.16), rgba(56,189,248,0.18), rgba(168,85,247,0.14), rgba(229,9,20,0.16))",
+                  "conic-gradient(from 180deg at 50% 50%, rgba(229,9,20,0.2), rgba(56,189,248,0.22), rgba(168,85,247,0.18), rgba(229,9,20,0.2))",
                 WebkitMaskImage:
                   "radial-gradient(circle at 50% 50%, black 18%, transparent 72%)",
                 maskImage:
@@ -1501,22 +1604,22 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
             <div
               aria-hidden="true"
               style={{
-                animation: `cinemaGraceAura 2.1s cubic-bezier(0.22,1,0.36,1) ${TL.impact - 0.33}s forwards`,
+                animation: `cinemaGraceAura 2.0s cubic-bezier(0.22,1,0.36,1) ${TL.impact - 0.3}s forwards`,
                 background:
-                  "radial-gradient(circle, rgba(229,9,20,0.42) 0%, rgba(56,189,248,0.18) 46%, transparent 74%)",
+                  "radial-gradient(circle, rgba(229,9,20,0.48) 0%, rgba(56,189,248,0.22) 46%, transparent 74%)",
               }}
               className="pointer-events-none absolute h-[min(460px,70vmin)] w-[min(460px,70vmin)] rounded-full opacity-0 blur-2xl"
             />
 
-            {/* A ring on every break, a glow on every rejoin, a shockwave on every surge */}
-            {T_BREAK.map((t, i) => (
+            {/* Rings & Shockwaves synced to each shiny bar cut */}
+            {BAR_CUT_TIMES.map((t, i) => (
               <span
                 key={`br-${i}`}
                 aria-hidden="true"
                 className="pointer-events-none absolute h-[min(150px,28vw)] w-[min(150px,28vw)] rounded-full border opacity-0"
                 style={{
                   borderColor: BREAK_RING_COLORS[i],
-                  animation: `breakRing .85s cubic-bezier(0.2,0.8,0.2,1) ${t}s forwards`,
+                  animation: `breakRing .82s cubic-bezier(0.2,0.8,0.2,1) ${t}s forwards`,
                 }}
               />
             ))}
@@ -1527,8 +1630,8 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
                 className="pointer-events-none absolute h-[min(190px,36vw)] w-[min(190px,36vw)] rounded-full opacity-0"
                 style={{
                   background:
-                    "radial-gradient(circle, rgba(255,235,238,0.9) 0%, rgba(255,70,85,0.5) 38%, transparent 70%)",
-                  animation: `rejoinPulse .6s ease-out ${t}s forwards`,
+                    "radial-gradient(circle, rgba(255,235,238,0.95) 0%, rgba(255,70,85,0.55) 38%, transparent 70%)",
+                  animation: `rejoinPulse .58s ease-out ${t}s forwards`,
                 }}
               />
             ))}
@@ -1539,12 +1642,12 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
                 className="pointer-events-none absolute h-[min(120px,22vw)] w-[min(120px,22vw)] rounded-full border-2 opacity-0"
                 style={{
                   borderColor: SURGE_RING_COLORS[i],
-                  animation: `surgeRing 1.15s cubic-bezier(0.2,0.7,0.2,1) ${t}s forwards`,
+                  animation: `surgeRing 1.1s cubic-bezier(0.2,0.7,0.2,1) ${t}s forwards`,
                 }}
               />
             ))}
 
-            {/* Razor lines: each one crosses the C at the exact moment of its break */}
+            {/* 3 shiny slash bars cutting across C */}
             {SLASHES.map((sl, i) => (
               <div
                 key={`slash-${i}`}
@@ -1565,7 +1668,7 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
               <svg
                 viewBox="0 0 180 180"
                 fill="none"
-                className="overflow-visible drop-shadow-[0_0_58px_rgba(229,9,20,0.98)]"
+                className="overflow-visible drop-shadow-[0_0_64px_rgba(229,9,20,1)]"
                 style={{
                   width: "min(245px, 46vw)",
                   height: "min(245px, 46vw)",
@@ -1596,17 +1699,17 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
                 <span className="inline-flex items-baseline">
                   <span
                     style={{
-                      animation: `cineSlowJoin 1.85s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both`,
+                      animation: `cineSlowJoin 1.75s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both`,
                     }}
-                    className="text-[#e50914] drop-shadow-[0_0_38px_rgba(229,9,20,0.98)]"
+                    className="text-[#e50914] drop-shadow-[0_0_42px_rgba(229,9,20,1)]"
                   >
                     Cine
                   </span>
                   <span
                     style={{
-                      animation: `dnaSlowJoin 2.35s cubic-bezier(0.22,1,0.36,1) ${TL.dna}s both`,
+                      animation: `dnaSlowJoin 2.15s cubic-bezier(0.22,1,0.36,1) ${TL.dna}s both`,
                     }}
-                    className="bg-gradient-to-b from-sky-200 via-sky-400 to-blue-600 bg-clip-text text-transparent drop-shadow-[0_0_32px_rgba(56,189,248,0.82)]"
+                    className="bg-gradient-to-b from-sky-100 via-sky-400 to-blue-600 bg-clip-text text-transparent drop-shadow-[0_0_36px_rgba(56,189,248,0.88)]"
                   >
                     DNA
                   </span>
@@ -1614,19 +1717,19 @@ export default function GetStartedPage({ targetPath = "/discover" }) {
 
                 <span
                   style={{
-                    animation: `cineDnaAiReveal 1.35s cubic-bezier(0.22,1,0.36,1) ${TL.ai}s both, aiPulse 2.2s ease-in-out ${TL.ai + 1.4}s infinite`,
+                    animation: `cineDnaAiReveal 1.25s cubic-bezier(0.22,1,0.36,1) ${TL.ai}s both, aiPulse 2.1s ease-in-out ${TL.ai + 1.3}s infinite`,
                   }}
-                  className="rounded-2xl border border-sky-300/35 bg-gradient-to-br from-white/15 via-sky-400/15 to-indigo-500/15 px-3.5 py-0.5 text-4xl tracking-wider text-white backdrop-blur-md sm:text-6xl"
+                  className="rounded-2xl border border-sky-200/45 bg-gradient-to-br from-white/20 via-sky-400/20 to-indigo-500/20 px-3.5 py-0.5 text-4xl tracking-wider text-white backdrop-blur-md sm:text-6xl"
                 >
-                  <span className="bg-gradient-to-r from-white via-sky-200 to-indigo-200 bg-clip-text text-transparent">
+                  <span className="bg-gradient-to-r from-white via-sky-100 to-indigo-200 bg-clip-text text-transparent">
                     AI
                   </span>
                 </span>
               </div>
 
               <p
-                style={{ animation: `subFade 1.6s ease-out ${TL.sub}s both` }}
-                className="mt-4 text-xs font-bold uppercase tracking-[0.28em] text-white/80 sm:text-sm"
+                style={{ animation: `subFade 1.45s ease-out ${TL.sub}s both` }}
+                className="mt-4 text-xs font-bold uppercase tracking-[0.3em] text-white/85 sm:text-sm"
               >
                 Decoding Your Cinema Universe
               </p>

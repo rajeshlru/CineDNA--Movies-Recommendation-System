@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import {
   BrowserRouter,
   Routes,
@@ -5,6 +6,7 @@ import {
   Navigate,
   useLocation,
 } from "react-router-dom";
+import { AuthProvider, useAuth } from "./context/AuthContext";
 import { MovieProvider, useMovieContext } from "./context/MovieContext";
 import Sidebar from "./components/Sidebar";
 import SearchSpotlight from "./components/SearchSpotlight";
@@ -19,24 +21,46 @@ import WatchlistPage from "./pages/WatchlistPage";
 import InsightsPage from "./pages/InsightsPage";
 import HistoryPage from "./pages/HistoryPage";
 import HowItWorksPage from "./pages/HowItWorksPage";
+import ProfilePage from "./pages/ProfilePage";
 
 function AppShell() {
   const { ambientTheme } = useMovieContext();
+  const { user, isGuest, authLoading } = useAuth();
   const location = useLocation();
 
-  const hasEnteredTab = (() => {
+  const [hasEnteredTab, setHasEnteredTab] = useState(() => {
     try {
       return sessionStorage.getItem("cinedna_entered") === "true";
     } catch {
       return false;
     }
-  })();
+  });
 
-  // Every brand-new browser tab starts on GetStartedPage; refreshes stay on the current route
-  if (!hasEnteredTab || location.pathname === "/welcome") {
+  // Reset entry flag when signed out or guest session ends
+  useEffect(() => {
+    if (!authLoading && !user && !isGuest) {
+      setHasEnteredTab(false);
+    }
+  }, [authLoading, user, isGuest]);
+
+  if (authLoading) {
+    return <div className="min-h-screen bg-[#04060c]" />;
+  }
+
+  // Keep GetStartedPage mounted until BOTH auth succeeds AND the CineDNA C-break animation finishes
+  if (
+    (!user && !isGuest) ||
+    !hasEnteredTab ||
+    location.pathname === "/welcome"
+  ) {
     return (
       <GetStartedPage
-        targetPath={location.pathname === "/" ? "/discover" : location.pathname}
+        targetPath={
+          location.pathname === "/" || location.pathname === "/welcome"
+            ? "/discover"
+            : location.pathname
+        }
+        onAnimationComplete={() => setHasEnteredTab(true)}
       />
     );
   }
@@ -83,6 +107,7 @@ function AppShell() {
               <Route path="/insights" element={<InsightsPage />} />
               <Route path="/history" element={<HistoryPage />} />
               <Route path="/how-it-works" element={<HowItWorksPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
               <Route path="*" element={<Navigate to="/discover" replace />} />
             </Routes>
           </div>
@@ -98,9 +123,11 @@ function AppShell() {
 export default function App() {
   return (
     <BrowserRouter>
-      <MovieProvider>
-        <AppShell />
-      </MovieProvider>
+      <AuthProvider>
+        <MovieProvider>
+          <AppShell />
+        </MovieProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

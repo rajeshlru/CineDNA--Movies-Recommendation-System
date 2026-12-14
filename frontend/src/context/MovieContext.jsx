@@ -5,14 +5,18 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
+import { doc, getDoc, setDoc } from "firebase/firestore";
+import { db } from "../firebase/firebase";
+import { useAuth } from "./AuthContext";
 import { fetchHealth } from "../api/movieApi";
 
 const MovieContext = createContext(null);
 
-const WATCHLIST_KEY = "cinematch_watchlist";
-const RECENT_SEARCHES_KEY = "cinematch_recent";
-const RECENTLY_VIEWED_KEY = "cinematch_recently_viewed";
+const GUEST_WATCHLIST_KEY = "cinematch_guest_watchlist";
+const GUEST_RECENT_SEARCHES_KEY = "cinematch_guest_recent";
+const GUEST_RECENTLY_VIEWED_KEY = "cinematch_guest_recently_viewed";
 const DEFAULT_RECENT_SEARCHES = ["Avatar", "Inception", "The Dark Knight"];
 
 const AMBIENT_PALETTES = {
@@ -99,6 +103,9 @@ function writeStoredList(key, value) {
 }
 
 export function MovieProvider({ children }) {
+  const { user, isGuest } = useAuth();
+  const uid = user?.uid || null;
+
   const [apiStatus, setApiStatus] = useState(null);
   const [compareList, setCompareList] = useState([]);
   const [activeSeedMovie, setActiveSeedMovie] = useState(null);
@@ -106,29 +113,85 @@ export function MovieProvider({ children }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [toasts, setToasts] = useState([]);
 
-  const [watchlist, setWatchlist] = useState(() =>
-    readStoredList(WATCHLIST_KEY, []),
-  );
+  const [watchlist, setWatchlist] = useState([]);
+  const [recentSearches, setRecentSearches] = useState(DEFAULT_RECENT_SEARCHES);
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
 
-  const [recentSearches, setRecentSearches] = useState(() =>
-    readStoredList(RECENT_SEARCHES_KEY, DEFAULT_RECENT_SEARCHES),
-  );
+  const hydratedUidRef = useRef(null);
 
-  const [recentlyViewed, setRecentlyViewed] = useState(() =>
-    readStoredList(RECENTLY_VIEWED_KEY, []),
-  );
-
+  // Load user-specific data from Firestore (logged-in) or Guest localStorage
   useEffect(() => {
-    writeStoredList(WATCHLIST_KEY, watchlist);
-  }, [watchlist]);
+    let cancelled = false;
 
-  useEffect(() => {
-    writeStoredList(RECENT_SEARCHES_KEY, recentSearches);
-  }, [recentSearches]);
+    if (uid) {
+      hydratedUidRef.current = null;
+      const userRef = doc(db, "users", uid);
+      getDoc(userRef)
+        .then((snap) => {
+          if (cancelled) return;
+          if (snap.exists()) {
+            const data = snap.data();
+            setWatchlist(Array.isArray(data.watchlist) ? data.watchlist : []);
+            setRecentlyViewed(
+              Array.isArray(data.recentlyViewed) ? data.recentlyViewed : [],
+            );
+            setRecentSearches(
+              Array.isArray(data.recentSearches) &&
+                data.recentSearches.length > 0
+                ? data.recentSearches
+                : DEFAULT_RECENT_SEARCHES,
+            );
+          } else {
+            setWatchlist([]);
+            setRecentlyViewed([]);
+            setRecentSearches(DEFAULT_RECENT_SEARCHES);
+          }
+          hydratedUidRef.current = uid;
+        })
+        .catch(() => {
+          if (!cancelled) {
+            hydratedUidRef.current = uid;
+          }
+        });
+    } else if (isGuest) {
+      hydratedUidRef.current = "guest";
+      setWatchlist(readStoredList(GUEST_WATCHLIST_KEY, []));
+      setRecentlyViewed(readStoredList(GUEST_RECENTLY_VIEWED_KEY, []));
+      setRecentSearches(
+        readStoredList(GUEST_RECENT_SEARCHES_KEY, DEFAULT_RECENT_SEARCHES),
+      );
+    } else {
+      hydratedUidRef.current = null;
+      setWatchlist([]);
+      setRecentlyViewed([]);
+      setRecentSearches(DEFAULT_RECENT_SEARCHES);
+    }
 
-  useEffect(() => {
-    writeStoredList(RECENTLY_VIEWED_KEY, recentlyViewed);
-  }, [recentlyViewed]);
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, isGuest]);
+
+  // Persist helper (Firestore for authenticated user, localStorage for Guest)
+  const syncUserLists = useCallback(
+    (patch) => {
+      if (uid) {
+        if (hydratedUidRef.current !== uid) return;
+        setDoc(doc(db, "users", uid), patch, { merge: true }).catch(() => {});
+      } else if (isGuest) {
+        if (patch.watchlist !== undefined) {
+          writeStoredList(GUEST_WATCHLIST_KEY, patch.watchlist);
+        }
+        if (patch.recentlyViewed !== undefined) {
+          writeStoredList(GUEST_RECENTLY_VIEWED_KEY, patch.recentlyViewed);
+        }
+        if (patch.recentSearches !== undefined) {
+          writeStoredList(GUEST_RECENT_SEARCHES_KEY, patch.recentSearches);
+        }
+      }
+    },
+    [uid, isGuest],
+  );
 
   useEffect(() => {
     fetchHealth()
@@ -153,81 +216,99 @@ export function MovieProvider({ children }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addRecentSearch = useCallback((title) => {
-    const clean = String(title || "").trim();
-    if (!clean) return;
-    setRecentSearches((prev) => {
-      const updated = [
-        clean,
-        ...prev.filter((t) => String(t).toLowerCase() !== clean.toLowerCase()),
-      ].slice(0, 8);
-      writeStoredList(RECENT_SEARCHES_KEY, updated);
-      return updated;
-    });
-  }, []);
+  const addRecentSearch = useCallback(
+    (title) => {
+      const clean = String(title || "").trim();
+      if (!clean) return;
+      setRecentSearches((prev) => {
+        const updated = [
+          clean,
+          ...prev.filter(
+            (t) => String(t).toLowerCase() !== clean.toLowerCase(),
+          ),
+        ].slice(0, 8);
+        syncUserLists({ recentSearches: updated });
+        return updated;
+      });
+    },
+    [syncUserLists],
+  );
 
-  const removeRecentSearch = useCallback((title) => {
-    const target = String(title || "").trim().toLowerCase();
-    setRecentSearches((prev) => {
-      const updated = prev.filter(
-        (t) => String(t).trim().toLowerCase() !== target,
-      );
-      writeStoredList(RECENT_SEARCHES_KEY, updated);
-      return updated;
-    });
-  }, []);
+  const removeRecentSearch = useCallback(
+    (title) => {
+      const target = String(title || "")
+        .trim()
+        .toLowerCase();
+      setRecentSearches((prev) => {
+        const updated = prev.filter(
+          (t) => String(t).trim().toLowerCase() !== target,
+        );
+        syncUserLists({ recentSearches: updated });
+        return updated;
+      });
+    },
+    [syncUserLists],
+  );
 
   const clearRecentSearches = useCallback(() => {
-    writeStoredList(RECENT_SEARCHES_KEY, []);
     setRecentSearches([]);
-  }, []);
+    syncUserLists({ recentSearches: [] });
+  }, [syncUserLists]);
 
-  const addRecentlyViewed = useCallback((movie) => {
-    if (!movie?.title) return;
-    const normalized = {
-      index: movie.index ?? null,
-      title: movie.title,
-      poster_url: movie.poster_url || null,
-      genres: Array.isArray(movie.genres) ? movie.genres : [],
-      release_year: movie.release_year || null,
-      vote_average: movie.vote_average ?? null,
-      imdb_rating: movie.imdb_rating ?? null,
-      runtime: movie.runtime || null,
-      overview: movie.overview || "",
-      similarity_score: movie.similarity_score ?? null,
-      viewedAt: new Date().toISOString(),
-    };
-    const key = normalized.title.toLowerCase();
-    setRecentlyViewed((prev) => {
-      const updated = [
-        normalized,
-        ...prev.filter((m) => String(m?.title || "").toLowerCase() !== key),
-      ].slice(0, 20);
-      writeStoredList(RECENTLY_VIEWED_KEY, updated);
-      return updated;
-    });
-  }, []);
+  const addRecentlyViewed = useCallback(
+    (movie) => {
+      if (!movie?.title) return;
+      const normalized = {
+        index: movie.index ?? null,
+        title: movie.title,
+        poster_url: movie.poster_url || null,
+        genres: Array.isArray(movie.genres) ? movie.genres : [],
+        release_year: movie.release_year || null,
+        vote_average: movie.vote_average ?? null,
+        imdb_rating: movie.imdb_rating ?? null,
+        runtime: movie.runtime || null,
+        overview: movie.overview || "",
+        similarity_score: movie.similarity_score ?? null,
+        viewedAt: new Date().toISOString(),
+      };
+      const key = normalized.title.toLowerCase();
+      setRecentlyViewed((prev) => {
+        const updated = [
+          normalized,
+          ...prev.filter((m) => String(m?.title || "").toLowerCase() !== key),
+        ].slice(0, 20);
+        syncUserLists({ recentlyViewed: updated });
+        return updated;
+      });
+    },
+    [syncUserLists],
+  );
 
   const removeRecentlyViewed = useCallback(
     (title) => {
-      const target = String(title || "").trim().toLowerCase();
+      const target = String(title || "")
+        .trim()
+        .toLowerCase();
       setRecentlyViewed((prev) => {
         const updated = prev.filter(
-          (m) => String(m?.title || "").trim().toLowerCase() !== target,
+          (m) =>
+            String(m?.title || "")
+              .trim()
+              .toLowerCase() !== target,
         );
-        writeStoredList(RECENTLY_VIEWED_KEY, updated);
+        syncUserLists({ recentlyViewed: updated });
         return updated;
       });
       pushToast(`Removed "${title}" from history`);
     },
-    [pushToast],
+    [pushToast, syncUserLists],
   );
 
   const clearRecentlyViewed = useCallback(() => {
-    writeStoredList(RECENTLY_VIEWED_KEY, []);
     setRecentlyViewed([]);
+    syncUserLists({ recentlyViewed: [] });
     pushToast("Viewing history cleared");
-  }, [pushToast]);
+  }, [pushToast, syncUserLists]);
 
   const toggleWatchlist = useCallback(
     (movie) => {
@@ -237,7 +318,7 @@ export function MovieProvider({ children }) {
         const updated = exists
           ? prev.filter((m) => m.title !== movie.title)
           : [movie, ...prev];
-        writeStoredList(WATCHLIST_KEY, updated);
+        syncUserLists({ watchlist: updated });
         pushToast(
           exists
             ? `Removed "${movie.title}" from Watchlist`
@@ -246,7 +327,7 @@ export function MovieProvider({ children }) {
         return updated;
       });
     },
-    [pushToast],
+    [pushToast, syncUserLists],
   );
 
   const isSaved = useCallback(

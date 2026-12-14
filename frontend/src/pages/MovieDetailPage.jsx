@@ -657,8 +657,9 @@ export default function MovieDetailPage() {
 
   const [movie, setMovie] = useState(location.state?.movie || null);
   const [similar, setSimilar] = useState([]);
-  const [similarLoading, setSimilarLoading] = useState(false);
+  const [similarLoading, setSimilarLoading] = useState(true);
   const [similarMode, setSimilarMode] = useState("pure_similarity");
+  const similarRequestIdRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [mp4Failed, setMp4Failed] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -768,6 +769,7 @@ export default function MovieDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
+    const simReqId = ++similarRequestIdRef.current;
     recordedTitleRef.current = null;
     if (!location.state?.scrollToTrailer) {
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -776,6 +778,8 @@ export default function MovieDetailPage() {
     Promise.resolve().then(() => {
       if (!cancelled) {
         setLoading(true);
+        setSimilar([]);
+        setSimilarLoading(true);
         setMp4Failed(false);
         setLightsOut(false);
         setCinematicMode(true);
@@ -798,13 +802,25 @@ export default function MovieDetailPage() {
         const merged = { ...base, ...fullDetails };
         setMovie(merged);
         setActiveSeedMovie(merged);
-        setSimilar(recData.recommendations || []);
+        if (similarRequestIdRef.current === simReqId) {
+          setSimilar(
+            Array.isArray(recData?.recommendations)
+              ? recData.recommendations
+              : [],
+          );
+          setSimilarLoading(false);
+        }
         if (recordedTitleRef.current !== merged.title) {
           recordedTitleRef.current = merged.title;
           addRecentlyViewed(merged);
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled && similarRequestIdRef.current === simReqId) {
+          setSimilar([]);
+          setSimilarLoading(false);
+        }
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -991,7 +1007,9 @@ export default function MovieDetailPage() {
 
   const handleFindSimilarSamePage = async (mode = similarMode) => {
     if (!movie?.title) return;
+    const reqId = ++similarRequestIdRef.current;
     setSimilarMode(mode);
+    setSimilar([]);
     setSimilarLoading(true);
     similarSectionRef.current?.scrollIntoView({
       behavior: "smooth",
@@ -1003,11 +1021,19 @@ export default function MovieDetailPage() {
         top_n: 10,
         ranking_mode: mode,
       });
-      setSimilar(res.recommendations || []);
+      if (similarRequestIdRef.current === reqId) {
+        setSimilar(
+          Array.isArray(res?.recommendations) ? res.recommendations : [],
+        );
+      }
     } catch {
-      // keep existing similar list on error
+      if (similarRequestIdRef.current === reqId) {
+        setSimilar([]);
+      }
     } finally {
-      setSimilarLoading(false);
+      if (similarRequestIdRef.current === reqId) {
+        setSimilarLoading(false);
+      }
     }
   };
 
@@ -2151,17 +2177,24 @@ export default function MovieDetailPage() {
                 <p className="mt-0.5 text-xs text-[#94a3b8]">
                   Titles with a similar story, mood, and genre
                 </p>
-                {similar.length > 0 && !similarLoading && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-                    <span className="rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[#cbd5e1]">
-                      {similar.length} titles
-                    </span>
-                    {avgMatch !== null && (
-                      <span className="md-verdict rounded-full px-2.5 py-0.5 font-semibold">
-                        Avg match {avgMatch}%
-                      </span>
-                    )}
+                {similarLoading ? (
+                  <div className="mt-2 flex items-center gap-2 text-[11px] font-medium text-sky-300">
+                    <span className="h-2 w-2 animate-ping rounded-full bg-sky-400" />
+                    <span>Finding similar titles...</span>
                   </div>
+                ) : (
+                  similar.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="rounded-full border border-white/12 bg-white/[0.04] px-2.5 py-0.5 text-[#cbd5e1]">
+                        {similar.length} titles
+                      </span>
+                      {avgMatch !== null && (
+                        <span className="md-verdict rounded-full px-2.5 py-0.5 font-semibold">
+                          Avg match {avgMatch}%
+                        </span>
+                      )}
+                    </div>
+                  )
                 )}
               </div>
 
@@ -2194,7 +2227,7 @@ export default function MovieDetailPage() {
 
             {similarLoading ? (
               <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 sm:gap-6">
-                {Array.from({ length: 5 }).map((_, i) => (
+                {Array.from({ length: 10 }).map((_, i) => (
                   <div key={i} className="skeleton aspect-[2/3] rounded-xl" />
                 ))}
               </div>

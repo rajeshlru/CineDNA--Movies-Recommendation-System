@@ -9,8 +9,6 @@ import {
   BookmarkCheck,
   GitCompare,
   Play,
-  Users,
-  Clapperboard,
   Sun,
   Moon,
   Film,
@@ -19,7 +17,6 @@ import {
   RectangleHorizontal,
   Link2,
   Sparkles,
-  MessageSquare,
   Calendar,
   Clock,
   X,
@@ -64,15 +61,6 @@ function getHue(movie) {
   for (const ch of movie.title || "")
     hash = (hash * 31 + ch.charCodeAt(0)) % 360;
   return hash;
-}
-
-function initials(name) {
-  return String(name)
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase())
-    .join("");
 }
 
 function matchVerdict(v) {
@@ -276,76 +264,6 @@ function CountUp({ value, decimals = 0, suffix = "" }) {
       {n.toFixed(decimals)}
       {suffix}
     </span>
-  );
-}
-
-function DnaMeter({ label, value, bar, delay, hint }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5 transition hover:border-white/20 hover:bg-white/[0.05]">
-      <div className="flex items-baseline justify-between text-xs">
-        <span className="font-medium text-[#cbd5e1]">{label}</span>
-        <span className="font-display text-base font-bold text-[#f8fafc]">
-          <CountUp value={value} suffix="%" />
-        </span>
-      </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-        <div
-          className={`bar-fill h-full rounded-full ${bar}`}
-          style={{ width: `${value}%`, "--d": `${delay}ms` }}
-        />
-      </div>
-      {hint && (
-        <p className="mt-2 text-[11px] leading-snug text-[#94a3b8]">{hint}</p>
-      )}
-    </div>
-  );
-}
-
-function MatchGauge({ value }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const offset = c * (1 - Math.min(100, Math.max(0, value)) / 100);
-  return (
-    <div className="relative h-24 w-24 shrink-0">
-      <svg
-        viewBox="0 0 80 80"
-        className="h-full w-full -rotate-90 drop-shadow-[0_0_8px_rgba(96,165,250,0.45)]"
-      >
-        <circle
-          cx="40"
-          cy="40"
-          r={r}
-          fill="none"
-          stroke="rgba(255,255,255,0.1)"
-          strokeWidth="6"
-        />
-        <circle
-          cx="40"
-          cy="40"
-          r={r}
-          fill="none"
-          stroke="url(#cinemaGaugeGrad)"
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={offset}
-          className="gauge-arc"
-          style={{ "--full": c }}
-        />
-        <defs>
-          <linearGradient id="cinemaGaugeGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#60a5fa" />
-            <stop offset="100%" stopColor="#2563eb" />
-          </linearGradient>
-        </defs>
-      </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-display text-xl font-bold text-[#f8fafc]">
-          {Math.round(value)}%
-        </span>
-        <span className="text-[10px] text-[#9aa1b2]">match</span>
-      </div>
-    </div>
   );
 }
 

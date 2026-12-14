@@ -172,7 +172,6 @@ export function MovieProvider({ children }) {
     };
   }, [uid, isGuest]);
 
-  // Persist helper (Firestore for authenticated user, localStorage for Guest)
   const syncUserLists = useCallback(
     (patch) => {
       if (uid) {

@@ -185,7 +185,6 @@ export default function Sidebar() {
           }}
         />
 
-        {/* Top Cinema Brand Logo */}
         <div className="flex items-center justify-between px-3.5 pt-1">
           <NavLink
             to="/"
@@ -207,7 +206,6 @@ export default function Sidebar() {
           </NavLink>
         </div>
 
-        {/* Compact Borderless Navigation Stack */}
         <nav className="no-scrollbar my-auto flex flex-col gap-3.5 overflow-y-auto px-3.5 py-3">
           <button
             type="button"
@@ -293,7 +291,6 @@ export default function Sidebar() {
           ))}
         </nav>
 
-        {/* Bottom My Profile Avatar + Sign Out */}
         {(user || isGuest) && (
           <div className="px-3.5 pt-2">
             <div className="flex items-center gap-2">
@@ -346,7 +343,6 @@ export default function Sidebar() {
         )}
       </aside>
 
-      {/* Mobile Top Hamburger Trigger Only */}
       <div
         onMouseEnter={openMobileMenu}
         className="pointer-events-none fixed top-3 left-3 z-40 md:hidden"
@@ -362,7 +358,6 @@ export default function Sidebar() {
         </button>
       </div>
 
-      {/* Mobile Frosted Glass Sidebar Overlay */}
       {mobileOpen && (
         <div
           role="dialog"
@@ -381,7 +376,6 @@ export default function Sidebar() {
                 "radial-gradient(120% 42% at 22% 18%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 68%), radial-gradient(110% 45% at 18% 82%, rgba(96,165,250,0.07) 0%, rgba(15,18,24,0) 70%), linear-gradient(180deg, rgba(16,19,25,0.86) 0%, rgba(12,14,19,0.82) 50%, rgba(15,18,24,0.88) 100%)",
             }}
           >
-            {/* Top Logo + Close */}
             <div className="flex items-center justify-between px-4 pt-1">
               <NavLink
                 to="/"
@@ -405,7 +399,6 @@ export default function Sidebar() {
               </button>
             </div>
 
-            {/* Compact Borderless Navigation Stack */}
             <nav className="no-scrollbar my-auto flex flex-col gap-3.5 overflow-y-auto px-4 py-3">
               <button
                 type="button"
@@ -480,7 +473,6 @@ export default function Sidebar() {
               ))}
             </nav>
 
-            {/* Mobile My Profile + Sign Out */}
             {(user || isGuest) && (
               <div className="border-t border-white/10 px-4 pt-3">
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.05] px-2.5 py-2">

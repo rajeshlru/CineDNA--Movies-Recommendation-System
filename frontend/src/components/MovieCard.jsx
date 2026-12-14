@@ -13,10 +13,6 @@ import {
 import { useMovieContext } from "../context/MovieContext";
 import PosterArtwork from "./PosterArtwork";
 
-/* ------------------------------------------------------------------ */
-/* Genre accent hues                                                  */
-/* ------------------------------------------------------------------ */
-
 const GENRE_HUES = {
   action: 16,
   adventure: 152,
@@ -93,7 +89,6 @@ const CARD_FX_CSS = `
   animation: mc-shimmer 1.8s linear infinite;
 }
 
-/* Whole-card popup zoom */
 .mc-card-pop {
   transform: scale(1);
   transition: transform 460ms cubic-bezier(0.2, 1.32, 0.4, 1);
@@ -105,7 +100,6 @@ const CARD_FX_CSS = `
   transform: scale(1.06);
 }
 
-/* Soft background light glow behind card on hover */
 .mc-bg-glow {
   position: absolute;
   inset: -14px;
@@ -132,7 +126,6 @@ const CARD_FX_CSS = `
   transform: scale(1.05);
 }
 
-/* Gradient rim highlight */
 .mc-rim {
   position: relative;
   border-radius: 1rem;
@@ -286,10 +279,6 @@ function useCardStyles() {
   }, []);
 }
 
-/* ------------------------------------------------------------------ */
-/* Circular Match Score Ring                                          */
-/* ------------------------------------------------------------------ */
-
 function MatchRing({ value }) {
   const radius = 14;
   const circumference = 2 * Math.PI * radius;
@@ -333,10 +322,6 @@ function MatchRing({ value }) {
     </span>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* MovieCard Component                                                */
-/* ------------------------------------------------------------------ */
 
 export default function MovieCard({
   movie,
@@ -479,10 +464,8 @@ export default function MovieCard({
       }}
       className="animate-card-in group relative flex h-full flex-col"
     >
-      {/* Background light glow on card hover */}
       <div aria-hidden="true" className="mc-bg-glow" />
 
-      {/* Whole-card popup zoom wrapper */}
       <div className="mc-card-pop relative flex h-full flex-col">
         <div className="mc-stage relative">
           <div
@@ -490,26 +473,21 @@ export default function MovieCard({
             onPointerMove={handleMove}
             className="mc-tilt relative"
           >
-            {/* Gradient Rim Wrapper */}
             <div className="mc-rim">
-              {/* Poster Container */}
               <div
                 onClick={openDetails}
                 className="relative aspect-[2/3] w-full cursor-pointer overflow-hidden rounded-[15px] bg-[#11131a]"
               >
-                {/* Loading shimmer */}
                 <div
                   aria-hidden="true"
                   className="mc-skeleton absolute inset-0"
                 />
 
-                {/* Movie Poster */}
                 <PosterArtwork
                   movie={movie}
                   className="relative h-full w-full object-cover"
                 />
 
-                {/* Hover trailer preview clip */}
                 {previewing && hasPreviewClip && (
                   <video
                     ref={videoRef}
@@ -527,10 +505,8 @@ export default function MovieCard({
                   />
                 )}
 
-                {/* Base vignette */}
                 <div className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-[#07090e]/90 via-black/10 via-50% to-[#07090e]/45 transition-opacity duration-300 group-hover:opacity-40" />
 
-                {/* Top Row: Match Score & Rating / Remove */}
                 <div className="absolute inset-x-2.5 top-2.5 z-20 flex items-start justify-between gap-2">
                   {hasMatch ? (
                     <MatchRing value={Math.round(movie.similarity_score)} />
@@ -561,7 +537,6 @@ export default function MovieCard({
                   )}
                 </div>
 
-                {/* Bottom-Left Status Pill & Audio Control during Preview */}
                 {videoOn ? (
                   <div className="absolute inset-x-3 bottom-3 z-20 flex items-center justify-between gap-2 transition-opacity duration-200 group-hover:opacity-95">
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#090b10]/85 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur-md">
@@ -601,7 +576,6 @@ export default function MovieCard({
                   )
                 )}
 
-                {/* Hover Action & Info Sheet */}
                 <div
                   className={`pointer-events-none absolute inset-0 z-10 flex flex-col justify-end p-3.5 opacity-0 transition-opacity duration-250 ease-out group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 ${
                     videoOn
@@ -610,7 +584,6 @@ export default function MovieCard({
                   }`}
                 >
                   <div className="mc-sheet-items space-y-2 pb-3">
-                    {/* Title & Meta Pills */}
                     <div>
                       <h4 className="line-clamp-2 text-[15px] font-extrabold leading-snug tracking-tight text-white drop-shadow-sm">
                         {movie.title}
@@ -632,20 +605,17 @@ export default function MovieCard({
                       </div>
                     </div>
 
-                    {/* Contextual match line */}
                     {contextHint && (
                       <p className="mc-accent-text truncate text-[11px] font-semibold">
                         {contextHint}
                       </p>
                     )}
 
-                    {/* Short Synopsis */}
                     <p className="line-clamp-3 text-[11.5px] leading-relaxed text-white/75">
                       {movie.overview ||
                         "Explore cast, official trailer, and similar titles."}
                     </p>
 
-                    {/* Primary & Quick Actions */}
                     <div className="flex items-center gap-1.5 pt-0.5">
                       {showTrailerAction ? (
                         <>
@@ -687,7 +657,6 @@ export default function MovieCard({
                         </button>
                       )}
 
-                      {/* Watchlist Toggle */}
                       <button
                         type="button"
                         onClick={handleSaveClick}
@@ -722,7 +691,6 @@ export default function MovieCard({
                   </div>
                 </div>
 
-                {/* Thin preview playback bar at bottom edge */}
                 {videoOn && (
                   <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[2.5px] bg-white/15">
                     <div
@@ -736,7 +704,6 @@ export default function MovieCard({
           </div>
         </div>
 
-        {/* Card Footer Metadata */}
         <div className="mt-2.5 flex flex-1 flex-col justify-between gap-1.5 px-0.5">
           <div>
             <h3
@@ -754,7 +721,6 @@ export default function MovieCard({
             </p>
           </div>
 
-          {/* Footer Badge & Mobile Quick Actions */}
           <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-[#9499a8]">
             <div className="flex items-center gap-2">
               {footerBadge ||

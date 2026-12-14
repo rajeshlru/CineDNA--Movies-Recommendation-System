@@ -21,7 +21,8 @@ import { getRecommendations } from "../api/movieApi";
 import { useMovieContext } from "../context/MovieContext";
 
 const numRating = (m) => parseFloat(m.imdb_rating || m.vote_average) || 0;
-const numYear = (m) => parseInt(String(m.release_year || "").slice(0, 4), 10) || 0;
+const numYear = (m) =>
+  parseInt(String(m.release_year || "").slice(0, 4), 10) || 0;
 
 export default function RecommendationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -90,7 +91,14 @@ export default function RecommendationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [activeTitle, topN, rankingMode, minRating, genreFilter, setActiveSeedMovie]);
+  }, [
+    activeTitle,
+    topN,
+    rankingMode,
+    minRating,
+    genreFilter,
+    setActiveSeedMovie,
+  ]);
 
   const handleSelectTitle = (title) => {
     addRecentSearch(title);
@@ -140,7 +148,6 @@ export default function RecommendationsPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-8 px-5 pt-20 pb-24 sm:px-10 md:pt-10 lg:px-12">
-      {/* Page Header */}
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#93c5fd]">
           <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -155,7 +162,6 @@ export default function RecommendationsPage() {
         </p>
       </div>
 
-      {/* Search Bar & Recent Search History */}
       <div className="space-y-3">
         <AutocompleteInput
           onSelect={handleSelectTitle}
@@ -226,7 +232,6 @@ export default function RecommendationsPage() {
         </div>
       )}
 
-      {/* Selected Seed Movie Banner */}
       {seedMovie && (
         <section className="animate-fade-up flex flex-col gap-5 rounded-2xl border border-white/[0.08] bg-[#14151a] p-5 sm:flex-row sm:items-center sm:p-6">
           <div
@@ -311,7 +316,6 @@ export default function RecommendationsPage() {
         </section>
       )}
 
-      {/* Filter & Sorting Controls */}
       <FilterBar
         rankingMode={rankingMode}
         setRankingMode={setRankingMode}
@@ -329,7 +333,6 @@ export default function RecommendationsPage() {
         loading={loading}
       />
 
-      {/* Recommended Results Grid */}
       <section className="space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>

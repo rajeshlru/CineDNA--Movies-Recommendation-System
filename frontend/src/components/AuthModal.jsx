@@ -20,10 +20,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
-/* ────────────────────────────────────────────────────────────
-1. ERROR MESSAGES (logic unchanged)
-   ──────────────────────────────────────────────────────────── */
-
 function getFriendlyAuthModalError(err, context = "general") {
   const code = err?.code || "";
   const msg = err?.message || "";
@@ -87,10 +83,6 @@ function getFriendlyAuthModalError(err, context = "general") {
     ? cleaned
     : "Authentication failed. Please try again.";
 }
-
-/* ────────────────────────────────────────────────────────────
-2. CONTENT + STYLE CONSTANTS
-   ──────────────────────────────────────────────────────────── */
 
 const MODE_META = {
   signup: {
@@ -210,10 +202,6 @@ const MODAL_CSS = `
 const inputCls =
   "w-full rounded-xl border border-white/10 bg-white/[0.04] py-2.5 pr-4 pl-10 text-sm text-white placeholder-white/30 outline-none transition focus:border-sky-400/60 focus:bg-white/[0.065] focus:ring-2 focus:ring-sky-400/10";
 
-/* ────────────────────────────────────────────────────────────
-3. SMALL ICONS
-   ──────────────────────────────────────────────────────────── */
-
 function GoogleIcon() {
   return (
     <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -244,10 +232,6 @@ function GithubIcon() {
     </svg>
   );
 }
-
-/* ────────────────────────────────────────────────────────────
-4. POSTER WALL
-   ──────────────────────────────────────────────────────────── */
 
 function PosterCard({ index }) {
   const [c1, c2] = POSTER_COLORS[index % POSTER_COLORS.length];
@@ -378,10 +362,6 @@ function PosterPanel({ mode, meta, onSwitch, className }) {
     </aside>
   );
 }
-
-/* ────────────────────────────────────────────────────────────
-5. FORM PIECES
-   ──────────────────────────────────────────────────────────── */
 
 function ModeTabs({ mode, onChange }) {
   const activeIndex = Math.max(
@@ -795,10 +775,6 @@ function GuestPanel({ cta, onGuest, onSwitch }) {
   );
 }
 
-/* ────────────────────────────────────────────────────────────
-6. MAIN MODAL (state + handlers unchanged)
-   ──────────────────────────────────────────────────────────── */
-
 export default function AuthModal({
   open,
   onClose,
@@ -816,8 +792,8 @@ export default function AuthModal({
 
   const cardRef = useRef(null);
 
-  const [mode, setMode] = useState("signup"); // "signup" | "signin" | "guest"
-  const [authMethod, setAuthMethod] = useState("email"); // "email" | "phone"
+  const [mode, setMode] = useState("signup");
+  const [authMethod, setAuthMethod] = useState("email");
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -857,7 +833,6 @@ export default function AuthModal({
   const isSignup = mode === "signup";
   const isGuest = mode === "guest";
 
-  /* Very gentle card bend on desktop pointer move */
   const handleCardMove = (e) => {
     const el = cardRef.current;
     if (!el || e.pointerType === "touch") return;
@@ -989,7 +964,6 @@ export default function AuthModal({
         style={{ animation: "cdPop 0.45s cubic-bezier(0.22,1,0.36,1) both" }}
         className="cd-card-shell relative w-full max-w-[490px] overflow-hidden rounded-[28px] bg-[#0d1019]/75 text-white shadow-[0_40px_110px_-20px_rgba(0,0,0,0.95)] backdrop-blur-2xl md:h-[min(710px,calc(100dvh-2.5rem))] md:max-w-[1100px]"
       >
-        {/* Sliding poster panel (desktop) */}
         <PosterPanel
           mode={mode}
           meta={meta}
@@ -997,17 +971,14 @@ export default function AuthModal({
           className={posterPos}
         />
 
-        {/* Sliding borderless glass form panel (no scrollbars) */}
         <section
           className={`relative z-10 flex flex-col justify-center overflow-hidden bg-gradient-to-b from-[#131726]/65 via-[#0e111c]/75 to-[#0a0c14]/85 p-5 backdrop-blur-2xl sm:p-7 md:absolute md:inset-y-0 md:left-0 md:w-1/2 md:px-8 md:py-6 md:transition-transform md:duration-[750ms] md:ease-[cubic-bezier(0.77,0,0.175,1)] ${formPos}`}
         >
-          {/* Glass card adapts naturally to content in Guest mode, taller in Sign up / Sign in */}
           <div
             className={`relative mx-auto flex w-full max-w-[450px] flex-col justify-center rounded-2xl bg-white/[0.035] p-6 backdrop-blur-xl sm:p-7 ${
               isGuest ? "" : "md:min-h-[560px]"
             }`}
           >
-            {/* tabs + close */}
             <div className="flex items-center gap-2">
               <ModeTabs mode={mode} onChange={switchMode} />
               <button
@@ -1020,13 +991,11 @@ export default function AuthModal({
               </button>
             </div>
 
-            {/* content re-enters after the panels land */}
             <div
               key={mode}
               style={{ animation: "cdSwap 0.5s 0.3s ease both" }}
               className="mt-5"
             >
-              {/* mobile brand */}
               <div className="mb-3 flex items-center gap-2 md:hidden">
                 <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-[#e50914] to-[#2563eb]">
                   <Film className="h-3 w-3" />
@@ -1112,7 +1081,6 @@ export default function AuthModal({
                 )}
               </div>
 
-              {/* mobile-only switch link */}
               {!isGuest && (
                 <p className="mt-4 text-center text-xs text-white/50 md:hidden">
                   {meta.switchText}{" "}

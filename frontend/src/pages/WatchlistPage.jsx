@@ -38,10 +38,6 @@ const PALETTE = [
   "#fb7185",
 ];
 
-/* ------------------------------------------------------------------ */
-/* Styles (injected once, like the Blend, Vibe and Insights pages)     */
-/* ------------------------------------------------------------------ */
-
 const WL_FX_ID = "watchlist-page-fx-v1";
 const WL_FX_CSS = `
 @keyframes wl-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -55,7 +51,6 @@ const WL_FX_CSS = `
 .wl-col { transform-origin: bottom; animation: wl-col 800ms cubic-bezier(.22,1,.36,1) var(--d, 0ms) backwards; }
 .wl-row { transform-origin: left; animation: wl-row 800ms cubic-bezier(.22,1,.36,1) var(--d, 0ms) backwards; }
 
-/* A cinema ticket: the poster is the stub, with a perforated tear line */
 .wl-ticket {
   --cut: 7rem;
   position: relative;
@@ -90,10 +85,6 @@ function useWatchlistStyles() {
     document.head.appendChild(el);
   }, []);
 }
-
-/* ------------------------------------------------------------------ */
-/* Ticket-style row (list view)                                        */
-/* ------------------------------------------------------------------ */
 
 function WatchlistRowCard({ movie, index }) {
   const navigate = useNavigate();
@@ -174,10 +165,6 @@ function WatchlistRowCard({ movie, index }) {
     </article>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Tonight's pick: one big spotlight, shuffle for another              */
-/* ------------------------------------------------------------------ */
 
 function Spotlight({ movie, isTop, canShuffle, onShuffle }) {
   const navigate = useNavigate();
@@ -285,8 +272,6 @@ function Spotlight({ movie, isTop, canShuffle, onShuffle }) {
   );
 }
 
-/* ================================================================== */
-
 export default function WatchlistPage() {
   const { watchlist, toggleWatchlist } = useMovieContext();
   const navigate = useNavigate();
@@ -312,7 +297,6 @@ export default function WatchlistPage() {
     return map;
   }, [watchlist]);
 
-  /* top genres, with a stable colour each */
   const mix = useMemo(
     () =>
       [...genreCounts.entries()]
@@ -327,7 +311,6 @@ export default function WatchlistPage() {
   );
   const mixTotal = mix.reduce((s, x) => s + x.count, 0) || 1;
 
-  /* how the ratings are spread: 5 and below, 6, 7, 8, 9+ */
   const spread = useMemo(() => {
     const b = [0, 0, 0, 0, 0];
     watchlist.forEach((m) => {
@@ -387,7 +370,6 @@ export default function WatchlistPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-7 px-5 pt-20 pb-28 sm:px-10 md:pt-8 lg:px-12">
-      {/* Header */}
       <div className="wl-rise flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-sm font-medium text-[#93c5fd]">
@@ -445,7 +427,6 @@ export default function WatchlistPage() {
             className="pointer-events-none absolute inset-x-0 top-0 mx-auto h-72 max-w-xl rounded-full bg-[#2563eb]/15 blur-[90px]"
           />
 
-          {/* three blank posters waiting to be filled */}
           <div className="relative mx-auto mb-10 flex h-40 w-64 items-end justify-center">
             <div className="wl-ghost-a absolute left-2 bottom-0 flex h-36 w-24 items-center justify-center rounded-xl border border-dashed border-white/20 bg-white/[0.03]">
               <Bookmark className="h-5 w-5 text-white/20" />
@@ -487,7 +468,6 @@ export default function WatchlistPage() {
         </div>
       ) : (
         <>
-          {/* Tonight's pick */}
           {pick && (
             <Spotlight
               movie={pick}
@@ -496,8 +476,6 @@ export default function WatchlistPage() {
               onShuffle={shuffle}
             />
           )}
-
-          {/* Collection snapshot */}
           <section
             className="wl-rise grid gap-4 lg:grid-cols-[1.35fr_1fr]"
             style={{ "--d": "80ms" }}
@@ -585,7 +563,6 @@ export default function WatchlistPage() {
               )}
             </div>
 
-            {/* rating spread */}
             <div className="rounded-3xl border border-white/[0.09] bg-[#0b0d13] p-5 sm:p-6">
               <h2 className="font-display text-lg font-bold text-white">
                 Rating spread
@@ -623,7 +600,6 @@ export default function WatchlistPage() {
             </div>
           </section>
 
-          {/* Toolbar */}
           <div className="relative z-20 space-y-3 rounded-2xl border border-white/[0.08] bg-[#14151a] p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative min-w-[210px] flex-1">

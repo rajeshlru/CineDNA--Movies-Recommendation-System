@@ -34,7 +34,10 @@ export default function SelectDropdown({
     options.find((o) => String(o.value) === String(value)) || options[0];
 
   const handleTriggerKeyDown = (e) => {
-    if (!open && (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")) {
+    if (
+      !open &&
+      (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ")
+    ) {
       e.preventDefault();
       const idx = options.findIndex((o) => String(o.value) === String(value));
       setFocusedIdx(idx >= 0 ? idx : 0);

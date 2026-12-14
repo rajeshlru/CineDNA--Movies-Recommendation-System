@@ -17,7 +17,6 @@ import SkeletonGrid from "../components/SkeletonGrid";
 import SelectDropdown from "../components/SelectDropdown";
 import { getVibeRecommendations } from "../api/movieApi";
 
-/* `colors` tints the vibe orb when a ready-made vibe is chosen */
 const SAMPLE_VIBES = [
   {
     text: "mind-bending space exploration with time dilation and survival",
@@ -69,7 +68,6 @@ const SAMPLE_VIBES = [
   },
 ];
 
-/* `color` feeds the orb: pick tags and watch the orb change colour */
 const MOOD_CHIPS = [
   {
     label: "heist",
@@ -171,17 +169,12 @@ function loadRecents() {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Orb helpers                                                         */
-/* ------------------------------------------------------------------ */
-
 const STOP = new Set(
   "a an the and or but with for from into onto over under about that this these those who whom whose which what when where why how are was were been being have has had having his her its their our your you she him them they not very just some any can will would could should than then too also more most like want need feel feeling movie film movies films about".split(
     " ",
   ),
 );
 
-/* The words the orb "hears" while you type */
 function liveWordsOf(text) {
   const words = String(text || "")
     .toLowerCase()
@@ -192,7 +185,6 @@ function liveWordsOf(text) {
   return [...new Set(words)].slice(0, 8);
 }
 
-/* Mood-wheel position of chip i, as percentages of the compact desktop stage */
 const STAGE_W = 1000;
 const STAGE_H = 430;
 function chipPos(i) {
@@ -203,7 +195,6 @@ function chipPos(i) {
   return { x, y, px: (x / STAGE_W) * 100, py: (y / STAGE_H) * 100 };
 }
 
-/* Line from a chip to the rim of the orb (orb radius = 115 units) */
 function chipLine(i) {
   const { x, y } = chipPos(i);
   const cx = STAGE_W / 2;
@@ -224,7 +215,6 @@ function chipLine(i) {
 
 const ORB_SPIN = { idle: 7, typing: 30, loading: 130, done: 10 };
 
-/* Smoothly speeds the orb's inner motion up and down (no jumps) */
 function useOrbSpin(ref, state, reduced) {
   const s = useRef({
     a: 0,
@@ -310,13 +300,11 @@ const VIBE_FX_CSS = `
 .vibe-dot { animation: vibe-dot 1.2s ease-in-out infinite; }
 .vb-rise { animation: vb-rise 560ms cubic-bezier(.22,1,.36,1) both; }
 
-/* colours that glide when you pick tags */
 .vb-hero { transition: --c1 900ms ease, --c2 900ms ease, --c3 900ms ease; }
 
 .vibe-field { transition: border-color 300ms ease, background 300ms ease; }
 .vibe-field:focus-within { border-color: rgba(147,197,253,.7); background: rgba(10,14,26,.95); }
 
-/* ---------------- Compact single-screen vibe orb ---------------- */
 .vb-stage { position: relative; width: 100%; max-width: 1040px; margin: 0 auto; }
 .vb-orbarea { position: relative; z-index: 5; display: flex; justify-content: center; padding: 24px 0 22px; }
 .vb-orbwrap { position: relative; width: min(56vw, 224px); aspect-ratio: 1; cursor: pointer; --a: 0deg; container-type: inline-size; }
@@ -347,7 +335,6 @@ const VIBE_FX_CSS = `
 .vb-count { font-weight: 800; color: #fff; line-height: 1; font-size: 38px; font-size: clamp(26px, 16cqw, 52px); text-shadow: 0 2px 16px rgba(0,0,0,.8); }
 .vb-cap { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.78); font-size: 9px; font-size: clamp(8px, 3.6cqw, 12px); text-shadow: 0 2px 10px rgba(0,0,0,.9); }
 
-/* words orbiting the orb */
 .vb-orbit { position: absolute; inset: -16%; container-type: size; pointer-events: none; z-index: 4; transform: rotate(calc(var(--a) * .5)); }
 .vb-tok { position: absolute; left: 50%; top: 50%; transform: rotate(var(--ang)) translateY(calc(var(--rad) * -1)); animation: vb-fade 500ms ease both; }
 .vb-tok > span {
@@ -356,7 +343,6 @@ const VIBE_FX_CSS = `
   transform: translate(-50%, -50%) rotate(calc(var(--a) * -.5 - var(--ang)));
 }
 
-/* mood wheel (desktop) and mood list (everything else) */
 .vb-chips { position: relative; z-index: 10; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 4px; }
 .vb-lines { display: none; }
 @media (min-width: 1024px) {
@@ -395,10 +381,6 @@ function useVibeStyles() {
     document.head.appendChild(el);
   }, []);
 }
-
-/* ------------------------------------------------------------------ */
-/* The orb                                                             */
-/* ------------------------------------------------------------------ */
 
 function VibeOrb({ orbRef, state, words, count, pulseKey, hasError, onClick }) {
   return (
@@ -469,7 +451,6 @@ function VibeOrb({ orbRef, state, words, count, pulseKey, hasError, onClick }) {
           </div>
         </div>
 
-        {/* Words the orb is picking up */}
         <div className="vb-orbit" aria-hidden="true">
           {words.map((w, i) => (
             <span
@@ -490,8 +471,6 @@ function VibeOrb({ orbRef, state, words, count, pulseKey, hasError, onClick }) {
   );
 }
 
-/* ================================================================== */
-
 export default function VibePage() {
   const [searchParams] = useSearchParams();
   const urlQuery = searchParams.get("q");
@@ -511,7 +490,6 @@ export default function VibePage() {
   const [recents, setRecents] = useState(loadRecents);
   const [compact, setCompact] = useState(false);
 
-  /* orb state (visual only) */
   const [tint, setTint] = useState(null);
   const [typing, setTyping] = useState(false);
   const [pulseKey, setPulseKey] = useState(0);
@@ -549,9 +527,7 @@ export default function VibePage() {
       ].slice(0, 5);
       try {
         localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-      } catch {
-        /* storage unavailable */
-      }
+      } catch {}
       return next;
     });
   }, []);
@@ -709,7 +685,6 @@ export default function VibePage() {
     inputRef.current?.focus({ preventScroll: true });
   };
 
-  /* ------------------------- orb colours & state ------------------------- */
   const base = tint || DEFAULT_TINT;
   const chipColors = selectedChips.map((c) => c.color);
   const orbColors = chipColors.length
@@ -741,9 +716,6 @@ export default function VibePage() {
   return (
     <div className="relative min-h-screen overflow-x-clip bg-black/30">
       <div className="mx-auto max-w-7xl space-y-12 px-5 pt-16 pb-28 sm:px-8 md:pt-10 lg:px-10">
-        {/* ============================================================ */}
-        {/* 1. COMPACT VIBE ORB + MOOD WHEEL (SINGLE SCREEN ALIGNMENT)   */}
-        {/* ============================================================ */}
         <header
           className="vb-hero relative space-y-4"
           style={{
@@ -752,7 +724,6 @@ export default function VibePage() {
             "--c3": orbColors[2],
           }}
         >
-          {/* soft colour wash that follows the orb */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-16 -z-10 mx-auto h-[340px] max-w-3xl rounded-full opacity-[0.16] blur-[90px]"
@@ -784,7 +755,6 @@ export default function VibePage() {
           </div>
 
           <div className="vb-stage">
-            {/* Lines from every chosen mood into the orb (desktop wheel) */}
             <svg
               className="vb-lines"
               viewBox={`0 0 ${STAGE_W} ${STAGE_H}`}
@@ -818,7 +788,6 @@ export default function VibePage() {
               onClick={() => inputRef.current?.focus()}
             />
 
-            {/* Mood wheel: round the orb on desktop, a tidy list elsewhere */}
             <div className="vb-chips" role="group" aria-label="Vibe tags">
               {MOOD_CHIPS.map((chip, i) => {
                 const active = isChipSelected(chip.label);
@@ -857,7 +826,6 @@ export default function VibePage() {
               : "Tap tags to mix & match moods"}
           </p>
 
-          {/* Search console */}
           <div className="vb-rise relative mx-auto max-w-3xl rounded-3xl border border-white/12 bg-[#0b0f1d]/85 p-4 backdrop-blur-2xl sm:p-5">
             <form
               onSubmit={(e) => {
@@ -951,7 +919,6 @@ export default function VibePage() {
                   : ""}
             </span>
 
-            {/* Filters & Surprise */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 pr-1 text-xs font-semibold text-slate-300">
@@ -1021,9 +988,6 @@ export default function VibePage() {
           </div>
         </header>
 
-        {/* ============================================================ */}
-        {/* 2. READY-MADE VIBES                                           */}
-        {/* ============================================================ */}
         <section className="mx-auto max-w-7xl space-y-5">
           <div className="flex flex-col justify-between gap-1 sm:flex-row sm:items-end">
             <div>
@@ -1087,9 +1051,6 @@ export default function VibePage() {
           </div>
         </section>
 
-        {/* ============================================================ */}
-        {/* 3. RESULTS STAGE (SCROLLABLE MATCHES + STICKY FILTER/SEARCH)  */}
-        {/* ============================================================ */}
         <div ref={resultsSectionRef} className="scroll-mt-4 space-y-6">
           {error && (
             <div
@@ -1115,7 +1076,6 @@ export default function VibePage() {
             </div>
           )}
 
-          {/* Words the matcher actually used */}
           {tokens.length > 0 && !loading && (
             <div className="animate-fade-up flex flex-wrap items-center gap-2 rounded-2xl border border-white/12 bg-white/[0.03] px-4 py-3">
               <span className="pr-1 text-[11px] font-bold tracking-[0.2em] text-slate-300 uppercase">
@@ -1161,7 +1121,6 @@ export default function VibePage() {
                 </span>
               </div>
 
-              {/* Sticky filter & vibe-edit toolbar while scrolling matches */}
               <div className="sticky top-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0b1021]/92 px-4 py-3 backdrop-blur-xl">
                 <div className="flex flex-wrap items-center gap-2.5">
                   <button

@@ -290,7 +290,6 @@ const T_SURGE = T_BREAK.map((d) => d + C_DUR * 0.76);
 const SLASH_DUR = 0.82;
 const SLASH_LEAD = SLASH_DUR * 0.131;
 
-// Exact timestamp when each shiny bar crosses the C center
 const BAR_CUT_TIMES = T_BREAK.map((b) =>
   Math.max(0.02, b - SLASH_LEAD + SLASH_DUR * 0.26),
 );
@@ -360,7 +359,6 @@ async function playCineDnaSound(onReadyCtx, getAnimStartTime) {
       await ctx.resume().catch(() => {});
     }
 
-    // Align audio timeline to the exact animation frame when visuals started painting
     const animStartMs = getAnimStartTime?.();
     const elapsedSec =
       typeof animStartMs === "number"
@@ -473,7 +471,6 @@ async function playCineDnaSound(onReadyCtx, getAnimStartTime) {
       sub.stop(startTime + duration + 0.03);
     };
 
-    // Dedicated shiny-bar cut sound right when each of the 3 bars slices across
     const playShinyBarCut = (cutT, i) => {
       const k = 1 + i * 0.24;
       noiseHit(at(cutT - 0.08), 0.13, {
@@ -945,7 +942,6 @@ const PAGE_CSS = `
 .gs-strip { display: flex; align-items: center; color: rgba(255,255,255,.78); font-weight: 500; white-space: nowrap; }
 .gs-strip span { display: inline-flex; align-items: center; gap: .3em; }
 
-/* LANDSCAPE */
 .gs[data-mode="wide"] .gs-header { padding: calc(27 * var(--u)) calc(27 * var(--u)) 0 calc(26 * var(--u)); }
 .gs[data-mode="wide"] .gs-pill { height: max(24px, calc(26 * var(--u))); padding: 0 calc(16 * var(--u)); font-size: max(9px, calc(10.5 * var(--u))); letter-spacing: .04em; }
 .gs[data-mode="wide"] .gs-footer { align-items: flex-end; justify-content: space-between; gap: calc(24 * var(--u)); padding: 0 calc(27 * var(--u)) calc(14 * var(--u)) calc(26 * var(--u)); }
@@ -958,7 +954,6 @@ const PAGE_CSS = `
 .gs[data-mode="wide"] .gs-btn { width: max(170px, calc(202 * var(--u))); height: max(38px, calc(40 * var(--u))); gap: calc(10 * var(--u)); font-size: max(11px, calc(12.5 * var(--u))); }
 .gs[data-mode="wide"] .gs-strip { gap: calc(12 * var(--u)); font-size: max(9px, calc(10 * var(--u))); }
 
-/* PORTRAIT */
 .gs[data-mode="tall"] .gs-header { padding: calc(12 * var(--u)) calc(16 * var(--u)) 0; }
 .gs[data-mode="tall"] .gs-pill { padding: calc(4 * var(--u)) calc(10 * var(--u)); font-size: max(8px, calc(8.5 * var(--u))); letter-spacing: .05em; }
 .gs[data-mode="tall"] .gs-pill-wide { display: none; }
@@ -1083,7 +1078,6 @@ export default function GetStartedPage({
 
   useEffect(() => () => cleanupLaunch(), [cleanupLaunch]);
 
-  // Unified entry animation for Sign Up, Sign In, and Guest
   const startCineDnaAnimation = useCallback(
     (resolvedName) => {
       if (launching) return;
@@ -1120,9 +1114,7 @@ export default function GetStartedPage({
       navTimerRef.current = setTimeout(() => {
         try {
           sessionStorage.setItem("cinedna_entered", "true");
-        } catch {
-          // Ignore storage error
-        }
+        } catch {}
         onAnimationComplete?.();
         navigate(targetPath || "/discover", { replace: true });
       }, totalDelayMs);
@@ -1196,7 +1188,6 @@ export default function GetStartedPage({
     >
       <style>{PAGE_CSS}</style>
 
-      {/* Sign Up / Sign In / Guest Modal — all three routes enter startCineDnaAnimation */}
       <AuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}
@@ -1206,7 +1197,6 @@ export default function GetStartedPage({
         }
       />
 
-      {/* Full-bleed background */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 h-screen w-screen"
@@ -1244,7 +1234,6 @@ export default function GetStartedPage({
         }}
       />
 
-      {/* HEADER */}
       <header ref={headerRef} className="gs-header">
         <div className="gs-logo">
           <span className="gs-dot" />
@@ -1262,7 +1251,6 @@ export default function GetStartedPage({
         </div>
       </header>
 
-      {/* MIDDLE */}
       {wide && wideGeo ? (
         <div
           className="absolute top-0 left-0 z-10"
@@ -1485,7 +1473,6 @@ export default function GetStartedPage({
         </div>
       )}
 
-      {/* FOOTER */}
       <footer ref={footerRef} className="gs-footer">
         <div className="gs-copy">
           <span aria-hidden="true" className="gs-bar" />
@@ -1526,13 +1513,11 @@ export default function GetStartedPage({
         </div>
       </footer>
 
-      {/* ===== Launch: 3 shiny cut bars synced with sound -> Top-Center Welcome Username + CineDNA AI reveal ===== */}
       {launching && (
         <div
           className="gs-launch fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#010204]"
           style={{ animation: "launchIn .4s ease-out both" }}
         >
-          {/* Top-Center Welcome <username> */}
           <div
             style={{
               animation: `topWelcomeReveal 1.05s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both, launchOut .5s ease-in ${TL.fadeOut}s both`,
@@ -1549,7 +1534,6 @@ export default function GetStartedPage({
               animation: `launchOut .55s ease-in ${TL.fadeOut}s both, impactShake .55s ease-out ${TL.impact}s both`,
             }}
           >
-            {/* Anamorphic cinema light flare across the frame */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute h-[3px] w-[110vw] opacity-0"
@@ -1562,7 +1546,6 @@ export default function GetStartedPage({
               }}
             />
 
-            {/* Flash on the first drum hit */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute h-[70vmin] w-[70vmin] rounded-full opacity-0"
@@ -1573,7 +1556,6 @@ export default function GetStartedPage({
               }}
             />
 
-            {/* Shining background behind the reveal */}
             <div
               aria-hidden="true"
               style={{
@@ -1611,7 +1593,6 @@ export default function GetStartedPage({
               className="pointer-events-none absolute h-[min(460px,70vmin)] w-[min(460px,70vmin)] rounded-full opacity-0 blur-2xl"
             />
 
-            {/* Rings & Shockwaves synced to each shiny bar cut */}
             {BAR_CUT_TIMES.map((t, i) => (
               <span
                 key={`br-${i}`}
@@ -1647,7 +1628,6 @@ export default function GetStartedPage({
               />
             ))}
 
-            {/* 3 shiny slash bars cutting across C */}
             {SLASHES.map((sl, i) => (
               <div
                 key={`slash-${i}`}
@@ -1663,7 +1643,6 @@ export default function GetStartedPage({
               />
             ))}
 
-            {/* Step 1: the C breaks into three slices */}
             <div className="pointer-events-none absolute flex items-center justify-center">
               <svg
                 viewBox="0 0 180 180"
@@ -1693,7 +1672,6 @@ export default function GetStartedPage({
               </svg>
             </div>
 
-            {/* Step 2: "Cine" + "DNA" join, then "AI" lands */}
             <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center">
               <div className="flex flex-wrap items-baseline justify-center gap-x-3 font-display text-6xl font-black sm:text-8xl">
                 <span className="inline-flex items-baseline">

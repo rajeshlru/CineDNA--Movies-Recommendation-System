@@ -1,11 +1,5 @@
 import { useSyncExternalStore } from "react";
 
-/* ------------------------------------------------------------------ */
-/* Tiny shared store for the Compare feature.                          */
-/* Lives outside React so every card / page sees the same selection,   */
-/* and it is saved in localStorage so it survives page changes.        */
-/* ------------------------------------------------------------------ */
-
 const KEY = "cinematch.compare.v1";
 export const MAX_COMPARE = 3;
 
@@ -27,7 +21,7 @@ function persist() {
   try {
     localStorage.setItem(KEY, JSON.stringify(snap.items));
   } catch {
-    /* storage may be unavailable */
+    //
   }
 }
 
@@ -110,7 +104,6 @@ export function closeCompareUi() {
   commit({ picker: false, view: false });
 }
 
-/* React hook: same function names the old context used, plus extras */
 export function useCompare() {
   const s = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {

@@ -13,7 +13,7 @@ export default function HorizontalShelf({
   actionSlot = null,
   headerBottomSlot = null,
   emptyState = null,
-  variant = "default", // "default" | "ranked" | "spotlight"
+  variant = "default",
 }) {
   const scrollRef = useRef(null);
 
@@ -43,7 +43,6 @@ export default function HorizontalShelf({
           />
         )}
 
-        {/* Section Header */}
         <div
           className={`flex flex-wrap items-end justify-between gap-4 ${
             isSpotlight ? "px-5 sm:px-7" : ""
@@ -94,14 +93,12 @@ export default function HorizontalShelf({
           </div>
         </div>
 
-        {/* Optional Sub-header Slot */}
         {headerBottomSlot && (
           <div className={isSpotlight ? "mt-3 px-5 sm:px-7" : ""}>
             {headerBottomSlot}
           </div>
         )}
 
-        {/* Fixed-Height Horizontal Cards Rail */}
         {movies.length === 0 ? (
           emptyState ? (
             <div className={isSpotlight ? "mt-5 px-5 sm:px-7" : ""}>
@@ -127,7 +124,6 @@ export default function HorizontalShelf({
                       : "w-[166px] sm:w-[198px] lg:w-[224px]"
                   }`}
                 >
-                  {/* Compact Sleek Rank Number */}
                   {isRanked && (
                     <span
                       aria-hidden="true"

@@ -448,7 +448,6 @@ export default function HeroBanner({
     [slideKey],
   );
 
-  // Sync banner slide if parent explicitly selects a title (e.g., from quick seed pill)
   useEffect(() => {
     if (!selectedTitle || slideList.length === 0) return;
     const matchIdx = slideList.findIndex(
@@ -459,7 +458,6 @@ export default function HeroBanner({
     }
   }, [selectedTitle, slideList, safeIndex, setActiveIndex]);
 
-  // Notify parent (DiscoverPage) whenever active hero movie changes
   useEffect(() => {
     if (!current?.title || !onSlideChange) return;
     if (lastNotifiedTitleRef.current === current.title) return;
@@ -477,7 +475,6 @@ export default function HeroBanner({
     onUserInteract?.();
   };
 
-  // Fetch API media for active slide + next 4 slides
   useEffect(() => {
     if (slideList.length === 0) return;
 
@@ -524,7 +521,6 @@ export default function HeroBanner({
   const hasValidPreview = hasMp4Preview || hasYtPreview;
   const isSlideAdvancePaused = paused || !autoAdvance;
 
-  // MANDATORY: Play muted trailer for EVERY slide (independent of carousel pause)
   useEffect(() => {
     if (previewTimerRef.current) {
       clearTimeout(previewTimerRef.current);
@@ -568,7 +564,6 @@ export default function HeroBanner({
     previewState.title === currentTitle &&
     previewState.active;
 
-  // Fallback auto-advance if a slide has no trailer or preview is disabled
   useEffect(() => {
     if (slideList.length <= 1 || isSlideAdvancePaused || isPreviewPlaying)
       return;
@@ -597,7 +592,6 @@ export default function HeroBanner({
     current.runtime,
   ].filter(Boolean);
 
-  // Request highest available quality (8K hd4320 / 4K hd2160 / 2K hd1440) from YouTube embed
   const ytPreviewUrl = current.youtube_video_id
     ? `https://www.youtube-nocookie.com/embed/${current.youtube_video_id}?autoplay=1&mute=1&controls=0&playsinline=1&rel=0&iv_load_policy=3&disablekb=1&vq=hd4320&hd=1&loop=1&playlist=${current.youtube_video_id}`
     : null;
@@ -643,8 +637,6 @@ export default function HeroBanner({
       className="group/hero relative isolate flex min-h-[82vh] w-full items-end overflow-hidden bg-[#08090c] pt-24 pb-20 sm:min-h-[88vh] sm:pb-24 lg:min-h-[84vh] lg:pb-24"
     >
       <style>{HERO_FX_CSS}</style>
-
-      {/* Full-Screen 8K/4K/2K Video/Artwork Stage */}
       <div
         key={`bg-${current.title}`}
         className="hero-stage-reveal pointer-events-none fixed inset-y-0 left-0 right-0 -z-20 h-full w-screen overflow-hidden"
@@ -722,8 +714,6 @@ export default function HeroBanner({
           </div>
         )}
       </div>
-
-      {/* Left Frosted Glass Transparent Overlay — hidden on mobile, kept on sm+ (laptop/desktop) */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-0 -z-10 hidden w-screen bg-white/[0.03] backdrop-blur-2xl sm:block sm:w-[74vw] lg:w-[58vw]"
@@ -781,7 +771,6 @@ export default function HeroBanner({
         style={{ left: "calc(50% - 50vw)" }}
       />
 
-      {/* Left-Aligned Hero Editorial Information */}
       <div className="mx-auto w-full max-w-[1440px] px-5 sm:px-10 lg:px-22">
         <div
           key={`content-${current.title}`}
@@ -882,7 +871,6 @@ export default function HeroBanner({
         </div>
       </div>
 
-      {/* Up Next rail (desktop) */}
       {upNext.length > 0 && (
         <div className="absolute bottom-20 right-10 z-20 hidden flex-col items-end gap-3 lg:flex xl:right-14">
           <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/60 drop-shadow">
@@ -932,7 +920,6 @@ export default function HeroBanner({
         </div>
       )}
 
-      {/* Carousel Indicators */}
       {slideList.length > 1 && (
         <div
           role="tablist"

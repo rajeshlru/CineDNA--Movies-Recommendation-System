@@ -79,7 +79,6 @@ export default function SearchSpotlight() {
           />
 
           <div className="mt-6 space-y-6">
-            {/* Recent Searches */}
             <div>
               <div className="mb-2.5 flex items-center justify-between">
                 <span className="flex items-center gap-1.5 text-xs font-semibold text-[#8e94a4]">
@@ -136,7 +135,6 @@ export default function SearchSpotlight() {
               )}
             </div>
 
-            {/* Recently Viewed */}
             {recentlyViewed.length > 0 && (
               <div>
                 <div className="mb-2.5 flex items-center justify-between">

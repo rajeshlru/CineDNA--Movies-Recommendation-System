@@ -28,10 +28,6 @@ import {
 } from "../api/movieApi";
 import { useMovieContext } from "../context/MovieContext";
 
-/* ================================================================== */
-/* WIRING: connected directly to your real movieApi.js functions.     */
-/* ================================================================== */
-
 const CALLS = {
   search: (q) => searchMovies(q, 8),
   recommend: (title, ranking_mode) =>
@@ -62,10 +58,6 @@ function useCine() {
     pushToast: c.pushToast,
   };
 }
-
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
 
 const MODES = [
   {
@@ -152,7 +144,6 @@ function useRequest(fn, deps, enabled = true) {
     return () => {
       off = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   return state;
 }
@@ -179,10 +170,6 @@ function useScrollToFetched(ref, readyKey) {
     return () => cancelAnimationFrame(frame);
   }, [ref, readyKey]);
 }
-
-/* ------------------------------------------------------------------ */
-/* Shared UI                                                           */
-/* ------------------------------------------------------------------ */
 
 function DemoShell({ label, children }) {
   return (
@@ -301,10 +288,6 @@ function MovieRow({ movie, cine, right, style, className = "" }) {
     </div>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Steps (each demo calls your real backend + smoothly focuses results) */
-/* ------------------------------------------------------------------ */
 
 function SearchDemo({ seed, setSeed, cine }) {
   const [q, setQ] = useState("");
@@ -865,10 +848,6 @@ function WatchlistDemo({ seed, cine }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* The journey                                                         */
-/* ------------------------------------------------------------------ */
-
 const STEPS = [
   {
     id: "search",
@@ -959,10 +938,6 @@ const FAQ = [
   },
 ];
 
-/* ================================================================== */
-/* PIPELINE LAB: the real recipe from the notebook, run live           */
-/* ================================================================== */
-
 const HIW_FX_ID = "hiw-page-fx-v1";
 const HIW_FX_CSS = `
 @keyframes hiw-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -970,7 +945,6 @@ const HIW_FX_CSS = `
 @keyframes hiw-sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
 .hiw-rise { animation: hiw-rise 480ms cubic-bezier(.22,1,.36,1) both; }
 
-/* film strip: sprocket holes along the edges */
 .hiw-strip { position: relative; border-radius: 18px; background: #090b11; border: 1px solid rgba(255,255,255,.09); }
 .hiw-strip::before, .hiw-strip::after {
   content: ""; position: absolute; pointer-events: none; z-index: 1; height: 6px; left: 16px; right: 16px; border-radius: 2px;
@@ -987,7 +961,6 @@ const HIW_FX_CSS = `
   .hiw-strip--v::after { right: 9px; left: auto; }
 }
 
-/* token chips */
 .hiw-chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px;
   font-size: 13px; font-weight: 600; color: #e4e6eb;
@@ -1017,7 +990,6 @@ function useHiwStyles() {
   }, []);
 }
 
-/* the same English stop list the notebook loads from NLTK */
 const STOP_WORDS = new Set(
   "i me my myself we our ours ourselves you you're you've you'll you'd your yours yourself yourselves he him his himself she she's her hers herself it it's its itself they them their theirs themselves what which who whom this that that'll these those am is are was were be been being have has had having do does did doing a an the and but if or because as until while of at by for with about against between into through during before after above below to from up down in out on off over under again further then once here there when where why how all any both each few more most other some such no nor not only own same so than too very s t can will just don don't should should've now d ll m o re ve y ain aren aren't couldn couldn't didn didn't doesn doesn't hadn hadn't hasn hasn't haven haven't isn isn't ma mightn mightn't mustn mustn't needn needn't shan shan't shouldn shouldn't wasn wasn't weren weren't won won't wouldn wouldn't".split(
     " ",
@@ -1040,7 +1012,6 @@ const IRREGULAR = {
   species: "species",
 };
 
-/* A small preview of WordNet's noun lemmatizer (plurals to singular) */
 function lemmaOf(w) {
   if (IRREGULAR[w]) return IRREGULAR[w];
   if (w.length < 4) return w;
@@ -1116,7 +1087,6 @@ const LAB_PRESETS = [
   },
 ];
 
-/* Code lines are copied from the notebook, in the same style */
 const LAB_STAGES = [
   {
     label: "Combine",
@@ -1195,7 +1165,6 @@ const LAB_STAGES = [
   },
 ];
 
-/* A tiny Python colouriser so the code looks like the notebook */
 function PyLine({ text }) {
   const re =
     /(#.*$)|('[^']*'|"[^"]*")|\b(def|return|import|from|for|in|if|not)\b|\b(\d+)\b/g;
@@ -1468,7 +1437,6 @@ function PipelineLab({ insights, sectionRef }) {
 
       <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
         <div className="min-w-0 space-y-5">
-          {/* inputs */}
           <div className="rounded-3xl border border-white/[0.1] bg-gradient-to-b from-[#0f121b] to-[#0a0c12] p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-semibold text-[#8e94a4]">
@@ -1531,7 +1499,6 @@ function PipelineLab({ insights, sectionRef }) {
             </div>
           </div>
 
-          {/* film strip of stages */}
           <div className="hiw-strip">
             <div
               role="tablist"
@@ -1569,7 +1536,6 @@ function PipelineLab({ insights, sectionRef }) {
             </div>
           </div>
 
-          {/* ranking weights recap */}
           <div className="rounded-2xl border border-white/[0.08] bg-[#0e1017]/80 p-4">
             <p className="text-xs font-semibold text-white">
               Then the ranking mode adds its nudge
@@ -1594,7 +1560,6 @@ function PipelineLab({ insights, sectionRef }) {
           </div>
         </div>
 
-        {/* the notebook + stage panel */}
         <div className="min-w-0 lg:sticky lg:top-24 lg:self-start">
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#07090f] shadow-2xl">
             <div className="flex items-center gap-2 border-b border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
@@ -1625,7 +1590,6 @@ function PipelineLab({ insights, sectionRef }) {
             </p>
           </div>
 
-          {/* stage panel */}
           <div className="relative mt-5 overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-b from-[#0f121b] to-[#0a0c12] p-5 sm:p-6">
             {playing && (
               <div className="absolute inset-x-0 top-0 h-[2px] overflow-hidden bg-white/10">
@@ -1742,7 +1706,6 @@ export default function HowItWorksPage() {
 
   return (
     <div className="mx-auto max-w-[1520px] space-y-20 px-6 pt-20 pb-28 sm:px-10 md:pt-12 lg:px-14">
-      {/* Intro */}
       <header className="relative max-w-4xl space-y-5">
         <div
           aria-hidden="true"
@@ -1795,7 +1758,6 @@ export default function HowItWorksPage() {
         </div>
       </header>
 
-      {/* Journey */}
       <section
         aria-label="How it works, step by step"
         className="grid gap-8 lg:grid-cols-[300px_1fr] lg:gap-14"
@@ -1862,7 +1824,6 @@ export default function HowItWorksPage() {
             </p>
           </div>
 
-          {/* Your pick follows you through the journey */}
           {selectedStep > 0 && (
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-[#8e94a4] sm:text-sm">
               Using your pick:
@@ -1935,10 +1896,8 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      {/* Pipeline lab */}
       <PipelineLab insights={insights} sectionRef={labRef} />
 
-      {/* Quick answers */}
       <section className="grid gap-8 lg:grid-cols-[300px_1fr] lg:gap-14">
         <h2 className="font-display text-2xl font-bold text-[#f4f5f7] sm:text-3xl">
           Quick answers
@@ -1960,7 +1919,6 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      {/* Closing */}
       <section className="relative flex flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl border border-white/[0.1] bg-gradient-to-br from-[#16203a] via-[#14151a] to-[#1d1230] p-8 sm:flex-row sm:items-center sm:p-11">
         <div className="max-w-2xl space-y-2">
           <h2 className="font-display text-2xl font-bold text-[#f4f5f7] sm:text-4xl">

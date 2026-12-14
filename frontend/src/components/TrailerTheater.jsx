@@ -3,13 +3,7 @@ import { useNavigate } from "react-router-dom";
 import {
   X,
   Play,
-  Pause,
-  Volume2,
-  VolumeX,
-  Tv,
-  Film,
   ExternalLink,
-  Maximize2,
   Lightbulb,
   LightbulbOff,
   Link2,
@@ -27,8 +21,6 @@ function postYtCommand(iframe, func, args = []) {
     "*",
   );
 }
-
-/* Visual-only styles (keyframes, slider look, glow). No logic. */
 const THEATER_FX_CSS = `
 @keyframes th-aura-drift {
   0%   { transform: translate(-50%, -50%) scale(1)    rotate(0deg); }
@@ -252,7 +244,6 @@ function TrailerTheaterContent({ activeTrailer, closeTrailer }) {
     >
       <style>{THEATER_FX_CSS}</style>
 
-      {/* Ambient Poster Backlight Aura */}
       {movie.poster_url && !lightsOut && (
         <div
           aria-hidden="true"
@@ -265,7 +256,6 @@ function TrailerTheaterContent({ activeTrailer, closeTrailer }) {
         </div>
       )}
 
-      {/* Vignette + grain over the whole theater */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -283,7 +273,6 @@ function TrailerTheaterContent({ activeTrailer, closeTrailer }) {
         onClick={(e) => e.stopPropagation()}
         className="animate-modal-in relative w-full max-w-6xl space-y-4"
       >
-        {/* Floating Glass Cinema Header */}
         <div
           className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-gradient-to-b from-white/[0.09] to-[#121318]/70 px-4 py-3 shadow-[0_20px_60px_-15px_rgba(0,0,0,0.9)] backdrop-blur-2xl transition-opacity duration-500 sm:px-5 ${
             lightsOut ? "opacity-15 hover:opacity-100" : "opacity-100"
@@ -386,7 +375,6 @@ function TrailerTheaterContent({ activeTrailer, closeTrailer }) {
           </div>
         </div>
 
-        {/* 16:9 Cinema Screen Frame (animated light-edge border) */}
         <div
           className={`th-frame ${
             lightsOut ? "th-frame-glow" : ""
@@ -401,7 +389,6 @@ function TrailerTheaterContent({ activeTrailer, closeTrailer }) {
             className="relative overflow-hidden rounded-[26.5px] bg-black"
           >
             <div className="relative aspect-video w-full bg-[#06070a]">
-              {/* Poster-backed cinematic loading overlay */}
               {(loading || (activeSource !== "none" && !playerReady)) && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-5 overflow-hidden bg-[#06070a] p-6 text-center">
                   {movie.poster_url && (
@@ -500,7 +487,6 @@ function TrailerTheaterContent({ activeTrailer, closeTrailer }) {
           </div>
         </div>
 
-        {/* Synopsis strip under the screen (hidden in lights-out) */}
         {!lightsOut && (movie.overview || movie.genres?.length > 0) && (
           <div className="th-rise hidden items-start justify-between gap-6 px-2 sm:flex">
             {movie.overview && (

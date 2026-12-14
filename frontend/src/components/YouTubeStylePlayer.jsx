@@ -20,10 +20,6 @@ import {
   Repeat,
 } from "lucide-react";
 
-/* ------------------------------------------------------------------ */
-/* YouTube IFrame API loader (loaded once, shared)                     */
-/* ------------------------------------------------------------------ */
-
 let ytApiPromise = null;
 function loadYouTubeApi() {
   if (typeof window === "undefined") return Promise.reject();
@@ -47,15 +43,8 @@ function loadYouTubeApi() {
   return ytApiPromise;
 }
 
-/* ------------------------------------------------------------------ */
-/* Styles                                                              */
-/* ------------------------------------------------------------------ */
-
 const YTP_FX_ID = "yt-style-player-fx-v1";
 const YTP_FX_CSS = `
-/* The iframe is taller than the visible box (extra above and below). YouTube's own
-   title bar, "More videos" strip and channel name sit in that extra area, which the
-   player's overflow-hidden crops away, so only our controls show. */
 .ytp-host iframe { position:absolute; left:0; top:-130px; width:100%; height:calc(100% + 260px); border:0; pointer-events:none; }
 @keyframes ytp-spin { to { transform: rotate(360deg); } }
 @keyframes ytp-menu-in { from { opacity:0; transform: translateY(8px) scale(.98); } to { opacity:1; transform:none; } }
@@ -64,14 +53,12 @@ const YTP_FX_CSS = `
 .ytp-pop { animation: ytp-pop 220ms cubic-bezier(.2,.8,.2,1); }
 .ytp-spinner { animation: ytp-spin .8s linear infinite; }
 
-/* Red scrub bar, grows on hover exactly like YouTube */
 .ytp-progress { touch-action: none; }
 .ytp-track { height: 3px; transition: height 120ms; }
 .ytp-progress:hover .ytp-track, .ytp-progress.ytp-active .ytp-track { height: 5px; }
 .ytp-scrub { transform: translate(-50%, -50%) scale(0); transition: transform 120ms; }
 .ytp-progress:hover .ytp-scrub, .ytp-progress.ytp-active .ytp-scrub { transform: translate(-50%, -50%) scale(1); }
 
-/* Volume slider that slides out on hover */
 .ytp-range { -webkit-appearance:none; appearance:none; height:3px; border-radius:2px; outline:none; cursor:pointer; }
 .ytp-range::-webkit-slider-thumb { -webkit-appearance:none; width:12px; height:12px; border-radius:50%; background:#fff; }
 .ytp-range::-moz-range-thumb { width:12px; height:12px; border:0; border-radius:50%; background:#fff; }
@@ -93,10 +80,6 @@ function useYtpStyles() {
     document.head.appendChild(el);
   }, []);
 }
-
-/* ------------------------------------------------------------------ */
-/* Small helpers                                                       */
-/* ------------------------------------------------------------------ */
 
 function fmt(s) {
   s = Math.max(0, Math.floor(s || 0));
@@ -198,8 +181,6 @@ function Opt({ selected, label, onClick, hint }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-
 export default function YouTubeStylePlayer({
   videoId,
   title = "",
@@ -233,7 +214,7 @@ export default function YouTubeStylePlayer({
   });
 
   const [ready, setReady] = useState(false);
-  const [status, setStatus] = useState(-1); // -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+  const [status, setStatus] = useState(-1);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
@@ -244,7 +225,7 @@ export default function YouTubeStylePlayer({
   const [quality, setQuality] = useState("auto");
   const [liveQuality, setLiveQuality] = useState("");
   const [qualities, setQualities] = useState([]);
-  const [menu, setMenu] = useState(null); // null | main | speed | quality | captions | sleep
+  const [menu, setMenu] = useState(null);
   const [loop, setLoop] = useState(false);
   const [captionTracks, setCaptionTracks] = useState([]);
   const [captionLang, setCaptionLang] = useState(null);
@@ -253,7 +234,6 @@ export default function YouTubeStylePlayer({
   const [hover, setHover] = useState(null);
   const [scrubTime, setScrubTime] = useState(null);
 
-  /* ---------------- create the player ---------------- */
   useEffect(() => {
     let cancelled = false;
     let player = null;
@@ -333,7 +313,6 @@ export default function YouTubeStylePlayer({
     };
   }, [videoId]);
 
-  /* ---------------- poll current time, buffer, volume ---------------- */
   useEffect(() => {
     if (!ready) return;
     const id = setInterval(() => {
@@ -357,7 +336,6 @@ export default function YouTubeStylePlayer({
     loopRef.current = loop;
   }, [loop]);
 
-  /* ---------------- sleep timer ---------------- */
   useEffect(() => {
     clearTimeout(sleepTimer.current);
     if (!sleepMin) return;
@@ -376,7 +354,6 @@ export default function YouTubeStylePlayer({
     return () => clearTimeout(sleepTimer.current);
   }, [sleepMin]);
 
-  /* ---------------- controls auto-hide ---------------- */
   const wake = useCallback(() => {
     setControlsVisible(true);
     clearTimeout(hideTimer.current);
@@ -386,7 +363,6 @@ export default function YouTubeStylePlayer({
   const playing = status === 1 || status === 3;
   const showUi = controlsVisible || !playing || menu !== null;
 
-  /* ---------------- actions ---------------- */
   const getP = () => playerRef.current;
 
   const togglePlay = () => {
@@ -544,7 +520,6 @@ export default function YouTubeStylePlayer({
     }, 450);
   };
 
-  /* ---------------- progress bar ---------------- */
   const fractionFrom = (e) => {
     const r = progressRef.current.getBoundingClientRect();
     return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
@@ -580,7 +555,6 @@ export default function YouTubeStylePlayer({
     setScrubTime(null);
   };
 
-  /* ---------------- keyboard (when the player has focus) ---------------- */
   const onKeyDown = (e) => {
     const p = getP();
     if (!p) return;
@@ -619,7 +593,6 @@ export default function YouTubeStylePlayer({
     }
   };
 
-  /* ---------------- derived values ---------------- */
   const shownTime = scrubTime ?? time;
   const playedPct = duration ? Math.min(100, (shownTime / duration) * 100) : 0;
   const bufferedPct = Math.min(100, buffered * 100);
@@ -646,29 +619,24 @@ export default function YouTubeStylePlayer({
         showUi ? "" : "cursor-none"
       }`}
     >
-      {/* The real YouTube player (its own controls are hidden) */}
       <div ref={mountRef} className="ytp-host absolute inset-0" />
 
-      {/* Click surface: click = play/pause, double click = fullscreen */}
       <div
         className="absolute inset-0 z-10"
         onClick={() => (menu ? setMenu(null) : togglePlay())}
         onDoubleClick={() => onToggleFullscreen?.()}
       />
 
-      {/* Paused tint */}
       {ready && !playing && status !== 0 && (
         <div className="pointer-events-none absolute inset-0 z-[11] bg-black/25" />
       )}
 
-      {/* Loading spinner */}
       {(!ready || status === 3) && (
         <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center">
           <span className="ytp-spinner h-14 w-14 rounded-full border-[3px] border-white/25 border-t-white" />
         </div>
       )}
 
-      {/* Big play button when paused */}
       {ready && !playing && status !== 0 && status !== 3 && (
         <div className="pointer-events-none absolute inset-0 z-[12] flex items-center justify-center">
           <span className="ytp-pop flex h-[76px] w-[76px] items-center justify-center rounded-full bg-black/60 ring-1 ring-white/20 backdrop-blur-md">
@@ -677,7 +645,6 @@ export default function YouTubeStylePlayer({
         </div>
       )}
 
-      {/* Ended: replay panel */}
       {status === 0 && !loop && (
         <div className="absolute inset-0 z-[13] flex flex-col items-center justify-center gap-4 bg-black">
           {poster && (
@@ -701,7 +668,6 @@ export default function YouTubeStylePlayer({
         </div>
       )}
 
-      {/* Title bar */}
       <div
         className={`pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/75 to-transparent px-5 pt-4 pb-12 transition-opacity duration-300 ${
           showUi ? "opacity-100" : "opacity-0"
@@ -712,7 +678,6 @@ export default function YouTubeStylePlayer({
         </p>
       </div>
 
-      {/* Settings menu */}
       {menu && (
         <div
           onClick={stop}
@@ -857,7 +822,6 @@ export default function YouTubeStylePlayer({
         </div>
       )}
 
-      {/* Bottom controls */}
       <div
         onClick={stop}
         onDoubleClick={stop}
@@ -865,7 +829,6 @@ export default function YouTubeStylePlayer({
           showUi ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       >
-        {/* Red scrub bar */}
         <div
           ref={progressRef}
           role="slider"
@@ -908,7 +871,6 @@ export default function YouTubeStylePlayer({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          {/* Left: play, volume, time */}
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -957,7 +919,6 @@ export default function YouTubeStylePlayer({
             </span>
           </div>
 
-          {/* Right: captions, settings, cinematic, fullscreen */}
           <div className="flex items-center rounded-full bg-black/55 px-1.5 backdrop-blur-md">
             <button
               type="button"

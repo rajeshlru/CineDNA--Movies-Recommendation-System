@@ -30,10 +30,6 @@ function formatViewedDate(iso) {
   }
 }
 
-/* ------------------------------------------------------------------ */
-/* Day helpers                                                         */
-/* ------------------------------------------------------------------ */
-
 const DAY_MS = 86400000;
 const startOfDay = (d) => {
   const x = new Date(d);
@@ -41,7 +37,6 @@ const startOfDay = (d) => {
   return x.getTime();
 };
 
-/* whole days between a view and today (0 = today), or null if undated */
 function daysAgo(iso) {
   if (!iso) return null;
   const t = new Date(iso);
@@ -69,10 +64,6 @@ const GROUPS = [
 
 const TREND_DAYS = 14;
 
-/* ------------------------------------------------------------------ */
-/* Styles (injected once, like the other redesigned pages)             */
-/* ------------------------------------------------------------------ */
-
 const HS_FX_ID = "history-page-fx-v1";
 const HS_FX_CSS = `
 @keyframes hs-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
@@ -83,7 +74,6 @@ const HS_FX_CSS = `
 .hs-rise { animation: hs-rise 560ms cubic-bezier(.22,1,.36,1) var(--d, 0ms) both; }
 .hs-col { transform-origin: bottom; animation: hs-col 800ms cubic-bezier(.22,1,.36,1) var(--d, 0ms) backwards; }
 
-/* the timeline rail */
 .hs-rail { position: relative; }
 .hs-rail::before {
   content: ""; position: absolute; left: 7px; top: 8px; bottom: 0; width: 2px; border-radius: 2px;
@@ -115,8 +105,6 @@ function useHistoryStyles() {
     document.head.appendChild(el);
   }, []);
 }
-
-/* ================================================================== */
 
 export default function HistoryPage() {
   const {
@@ -173,7 +161,6 @@ export default function HistoryPage() {
     return list;
   }, [recentlyViewed, genre, query]);
 
-  /* the filtered list, split into Today / Yesterday / ... */
   const grouped = useMemo(() => {
     const buckets = GROUPS.map((g) => ({ ...g, items: [] }));
     filteredMovies.forEach((m) => {
@@ -184,7 +171,6 @@ export default function HistoryPage() {
     return buckets.filter((b) => b.items.length > 0);
   }, [filteredMovies]);
 
-  /* activity of the last 14 days, oldest on the left (rolling real-time queue) */
   const trendDays = useMemo(() => {
     const todayStart = startOfDay(Date.now());
     const days = Array.from({ length: TREND_DAYS }, (_, i) => {
@@ -259,7 +245,6 @@ export default function HistoryPage() {
 
   return (
     <div className="relative mx-auto max-w-[1440px] space-y-8 px-5 pt-20 pb-28 sm:px-10 md:pt-8 lg:px-12">
-      {/* Header */}
       <div className="hs-rise flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-sm font-medium text-[#93c5fd]">
@@ -288,7 +273,6 @@ export default function HistoryPage() {
         )}
       </div>
 
-      {/* Recently Viewed Section */}
       {recentlyViewed.length === 0 ? (
         <div className="hs-rise relative overflow-hidden rounded-3xl border border-white/[0.09] bg-[#0b0d13] px-5 py-12 sm:px-10 sm:py-16">
           <div
@@ -296,7 +280,6 @@ export default function HistoryPage() {
             className="pointer-events-none absolute -top-20 left-0 h-64 w-64 rounded-full bg-[#2563eb]/15 blur-[90px]"
           />
 
-          {/* an empty timeline, waiting for its first entry */}
           <div className="hs-rail relative pl-8 sm:pl-14">
             <span className="hs-mark hs-mark--now" />
             <p className="font-display text-lg font-bold text-white">Today</p>
@@ -334,12 +317,10 @@ export default function HistoryPage() {
         </div>
       ) : (
         <>
-          {/* Snapshot: stats + the last 14 days */}
           <section
             className="hs-rise grid gap-4 lg:grid-cols-[1fr_1.25fr]"
             style={{ "--d": "60ms" }}
           >
-            {/* Natural, grounded stat cards */}
             <div className="grid grid-cols-2 gap-3">
               {[
                 {
@@ -385,7 +366,6 @@ export default function HistoryPage() {
               ))}
             </div>
 
-            {/* Rolling 14-day queue chart with per-day labels */}
             <div className="rounded-3xl border border-white/[0.09] bg-[#0b0d13] p-5 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -471,7 +451,6 @@ export default function HistoryPage() {
             </div>
           </section>
 
-          {/* Toolbar with real-world Recent Searches dropdown */}
           <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-[#14151a] p-4">
             <div className="flex flex-wrap items-center gap-3">
               <div ref={searchBoxRef} className="relative min-w-[210px] flex-1">
@@ -497,7 +476,6 @@ export default function HistoryPage() {
                   </button>
                 )}
 
-                {/* Real-world recent searches dropdown */}
                 {searchFocused && matchingRecentSearches.length > 0 && (
                   <div className="absolute top-full right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-xl border border-white/12 bg-[#111318] shadow-2xl shadow-black/70">
                     <div className="flex items-center justify-between border-b border-white/[0.06] px-3.5 py-2">
@@ -601,7 +579,6 @@ export default function HistoryPage() {
             </p>
           </div>
 
-          {/* Timeline */}
           {filteredMovies.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/15 py-14 text-center text-sm text-[#8e94a4]">
               No history entries match your filter.

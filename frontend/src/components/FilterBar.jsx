@@ -92,7 +92,6 @@ export default function FilterBar({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Desktop segmented ranking mode */}
           <div className="hidden items-center rounded-xl border border-white/10 bg-[#0d0e12] p-1 text-xs lg:flex">
             {RANKING_OPTIONS.map((opt) => (
               <button
@@ -110,7 +109,6 @@ export default function FilterBar({
             ))}
           </div>
 
-          {/* Compact ranking dropdown for tablet/mobile */}
           <div className="lg:hidden">
             <SelectDropdown
               label="Mode"
@@ -169,7 +167,6 @@ export default function FilterBar({
         </div>
       </div>
 
-      {/* Genre Pills */}
       <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5">
         {GENRES.map((g) => {
           const value = g === "All" ? "" : g;

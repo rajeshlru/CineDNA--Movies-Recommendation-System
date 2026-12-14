@@ -50,18 +50,11 @@ const TOP_N_OPTIONS = [
   { value: 20, label: "20 Movies" },
 ];
 
-/* ================================================================== */
-/* BLEND MACHINE: layout, geometry and styles                          */
-/* ================================================================== */
-
-/* How long the mixing sequence lasts at minimum (ms). The results only
-   appear once BOTH this animation and the real API call have finished. */
 const MIX_MS = 2700;
-const T_TRAVEL = 400; // posters start flying in
-const T_GRIND = 1450; // chamber starts grinding
-const REVEAL_DELAY = 750; // pause on "Your blend is ready" before results
+const T_TRAVEL = 400;
+const T_GRIND = 1450;
+const REVEAL_DELAY = 750;
 
-/* Spin speed of the machine rings (degrees per second) for each stage */
 const SPIN = {
   ready: 5,
   activate: 70,
@@ -73,11 +66,6 @@ const SPIN = {
 
 const ACTIVE_STAGES = ["activate", "travel", "grind", "wait"];
 
-/* Every composition is described in "units" of an SVG viewBox. The same
-   numbers drive the CSS positions, the curved paths and the fly-in vectors,
-   so posters, lines and chamber always line up on every screen size.
-   c = chamber centre, R = chamber radius, w/h = poster size,
-   pos = poster centres in slot order (A, B, C, D). */
 const LAYOUTS = {
   mobile: {
     vb: [600, 800],
@@ -181,7 +169,6 @@ function buildLayoutCss() {
   return `${mobile}@media (min-width:640px){${desktop}}`;
 }
 
-/* Curved path from the inner edge of a poster to the rim of the chamber */
 function buildPath(cfg, i) {
   const [cx, cy] = cfg.c;
   const [px, py] = cfg.pos[i];
@@ -229,7 +216,6 @@ const BASE_CSS = `
 .bl-pop { animation: bl-pop 320ms cubic-bezier(.3,1.4,.5,1) both; }
 .bl-ambient { transition: background-image 600ms, opacity 600ms; }
 
-/* ---------- Blend machine ---------- */
 @keyframes bm-fly {
   0%   { transform: translate(0,0) scale(1) rotate(0deg); opacity: 1; }
   14%  { transform: translate(calc(var(--tx) * .03), calc(var(--ty) * .03 - 3%)) scale(1.05) rotate(calc(var(--rot) * -.25)); opacity: 1; }
@@ -264,7 +250,6 @@ const BASE_CSS = `
 .bm-chamber { position: absolute; z-index: 20; container-type: size; pointer-events: none; }
 .bm-locked { pointer-events: none; }
 
-/* Posters fly into the chamber, and glide back out when the blend is ready */
 .bm[data-stage="ready"] .bm-poster { animation: bm-appear 520ms cubic-bezier(.22,1,.36,1) var(--d) both; }
 .bm[data-stage="travel"] .bm-slot:not(.bm-empty) .bm-poster,
 .bm[data-stage="grind"] .bm-slot:not(.bm-empty) .bm-poster,
@@ -279,7 +264,6 @@ const BASE_CSS = `
 .bm[data-stage="grind"] .bm-slot.bm-empty .bm-poster,
 .bm[data-stage="wait"] .bm-slot.bm-empty .bm-poster { opacity: .3; transition: opacity .5s; }
 
-/* Flow lines */
 .bm-line-base { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 1.5px; stroke-dasharray: 3 8; vector-effect: non-scaling-stroke; transition: stroke .8s; }
 .bm-line-flow { fill: none; stroke: #bfdbfe; stroke-width: 2.2px; stroke-linecap: round; stroke-dasharray: 10 22; vector-effect: non-scaling-stroke; opacity: 0; transition: opacity .5s; }
 .bm[data-stage="activate"] .bm-line-flow,
@@ -288,7 +272,6 @@ const BASE_CSS = `
 .bm[data-stage="wait"] .bm-line-flow { opacity: .85; animation: bm-dash .9s linear infinite; }
 .bm[data-stage="done"] .bm-line-base { stroke: rgba(147,197,253,.4); stroke-dasharray: none; }
 
-/* Chamber */
 .bm-chamber::before {
   content: ""; position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle at 50% 40%, #0e121c, #080a10 72%);
@@ -365,7 +348,6 @@ function useBlendStyles() {
   }, []);
 }
 
-/* Smoothly speeds the rings up and winds them down (no abrupt stops) */
 function useMixerSpin(ref, stage, reduced) {
   const s = useRef({
     a: 0,
@@ -415,11 +397,6 @@ function initials(name) {
     .join("");
 }
 
-/* ------------------------------------------------------------------ */
-/* Small shared pieces                                                 */
-/* ------------------------------------------------------------------ */
-
-/* Overlapping round posters, like a shared playlist */
 function Avatars({ titles, details, size = 40 }) {
   return (
     <div className="flex items-center">
@@ -503,11 +480,6 @@ function BlendSummary({ blendList, isMixing, details, done }) {
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* The blend machine                                                   */
-/* ------------------------------------------------------------------ */
-
-/* Curved flow lines (one SVG per layout; CSS shows the right one) */
 function MixerLines({ layoutKey, n, filled, active, className }) {
   const L = LAYOUTS[layoutKey];
   const cfg = L[n];
@@ -735,7 +707,6 @@ function Chamber({ n, filledTitles, details, stage }) {
       </svg>
 
       <div className="bm-glass">
-        {/* The films, orbiting and merging inside the chamber */}
         <div className="bm-collage">
           {filledTitles.map((t, i) => {
             const src = details[t]?.poster_url;
@@ -869,14 +840,11 @@ function BlendMixer({
   );
 }
 
-/* ================================================================== */
-
 export default function BlendPage() {
   const { watchlist, recentlyViewed, pushToast } = useMovieContext();
 
   const [movieA, setMovieA] = useState("Inception");
   const [movieB, setMovieB] = useState("Interstellar");
-  // Up to 2 extra slots: index 0 -> "C", index 1 -> "D"
   const [extraMovies, setExtraMovies] = useState([]);
   const [activeSlot, setActiveSlot] = useState("A");
   const [dragOverSlot, setDragOverSlot] = useState(null);
@@ -890,7 +858,6 @@ export default function BlendPage() {
   const [details, setDetails] = useState({});
   const [resultsVisible, setResultsVisible] = useState(false);
 
-  /* Blend lifecycle:  idle -> mixing -> done   (stage drives the visuals) */
   const [phase, setPhase] = useState("idle");
   const [stage, setStage] = useState("ready");
   const [revealed, setRevealed] = useState(false);
@@ -916,7 +883,6 @@ export default function BlendPage() {
 
   useBlendStyles();
 
-  /* One toast at a time: an identical message within 1.5s is ignored */
   const notify = (msg) => {
     const now = Date.now();
     const last = lastToastRef.current;
@@ -967,7 +933,6 @@ export default function BlendPage() {
     };
   }, []);
 
-  /* Track whether the results are on screen (for the floating "see results" pill) */
   useEffect(() => {
     const el = resultsRef.current;
     if (!el || !("IntersectionObserver" in window)) return;
@@ -979,13 +944,11 @@ export default function BlendPage() {
     return () => io.disconnect();
   }, []);
 
-  /* Never leave timers or in-flight results behind */
   useEffect(
     () => () => {
       clearTimers();
       runIdRef.current += 1;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -1005,7 +968,6 @@ export default function BlendPage() {
     min_rating: minRating,
   });
 
-  /* Re-rank the SAME mix after a filter change (no animation replay) */
   const refetchSilently = () => {
     const id = ++runIdRef.current;
     setRefetching(true);
@@ -1024,11 +986,9 @@ export default function BlendPage() {
       });
   };
 
-  /* Click "Blend movies": run the animation AND the real API call together.
-     Results are revealed only when both have finished. */
   const startBlend = () => {
     if (blendList.length < 2) return;
-    if (phaseRef.current === "mixing") return; // ignore rapid repeat clicks
+    if (phaseRef.current === "mixing") return;
 
     const id = ++runIdRef.current;
     clearTimers();
@@ -1052,7 +1012,6 @@ export default function BlendPage() {
       .then((res) => ({ ok: true, res }))
       .catch((err) => ({ ok: false, err }));
 
-    // If the server fails, stop the show right away instead of making the user wait
     api.then((r) => {
       if (r.ok || runIdRef.current !== id) return;
       runIdRef.current += 1;
@@ -1062,7 +1021,6 @@ export default function BlendPage() {
       setStage("ready");
     });
 
-    // Animation finished first? Keep a calm "finishing" state until the API answers
     animDone.then(() => {
       if (runIdRef.current === id && phaseRef.current === "mixing") {
         setStage("wait");
@@ -1089,7 +1047,6 @@ export default function BlendPage() {
     });
   };
 
-  /* Any change to the selected films cancels the run and resets the machine */
   useEffect(() => {
     runIdRef.current += 1;
     clearTimers();
@@ -1105,10 +1062,8 @@ export default function BlendPage() {
       pendingAutoRunRef.current = false;
       startBlend();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blendKey]);
 
-  /* Changing ranking / rating / count after a blend re-ranks the same mix */
   useEffect(() => {
     if (!filtersMountedRef.current) {
       filtersMountedRef.current = true;
@@ -1116,7 +1071,6 @@ export default function BlendPage() {
     }
     if (phaseRef.current === "done") refetchSilently();
     else if (phaseRef.current === "mixing") filtersDirtyRef.current = true;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rankingMode, minRating, topN]);
 
   useEffect(() => {
@@ -1129,7 +1083,6 @@ export default function BlendPage() {
     });
   }, [blendList]);
 
-  /* The slot visibly changes on screen, so only real problems get a toast */
   const handleAddExtraSlot = () => {
     if (isMixing) return;
     if (extraMovies.length >= 2) {
@@ -1289,7 +1242,6 @@ export default function BlendPage() {
     return extraMovies[1] || "";
   };
 
-  /* Soft colour wash behind the machine, taken from the chosen posters */
   const ambientPosters = blendList
     .map((t) => details[t]?.poster_url)
     .filter(Boolean);
@@ -1299,7 +1251,6 @@ export default function BlendPage() {
 
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 px-5 pt-20 pb-28 sm:px-10 md:pt-8 lg:px-12">
-      {/* Header */}
       <div className="bl-rise flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-sm font-medium text-[#93c5fd]">
@@ -1316,7 +1267,6 @@ export default function BlendPage() {
           </p>
         </div>
 
-        {/* Starter presets */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-[#8e94a4]">Try one:</span>
           {QUICK_BLENDS.map((pair) => (
@@ -1334,7 +1284,6 @@ export default function BlendPage() {
         </div>
       </div>
 
-      {/* Search bar with slot picker */}
       <div className="bl-rise relative z-30 flex flex-col gap-3 rounded-2xl border border-white/[0.08] bg-[#14151a] p-3.5 sm:flex-row sm:items-center">
         <div className="flex shrink-0 flex-wrap items-center gap-1 rounded-full border border-white/10 bg-[#0d0e12] p-1 text-xs">
           {slotKeys.map((key) => (
@@ -1375,9 +1324,7 @@ export default function BlendPage() {
         </div>
       </div>
 
-      {/* The blend machine */}
       <section className="bl-rise relative overflow-hidden rounded-3xl border border-white/[0.09] bg-[#0b0d13] p-4 sm:p-5">
-        {/* Poster colour wash */}
         {ambientPosters.length > 0 && (
           <div
             aria-hidden="true"
@@ -1453,7 +1400,6 @@ export default function BlendPage() {
             }}
           />
 
-          {/* Status + the main action, always right under the machine */}
           <div className="flex flex-col items-center gap-2.5">
             <p
               role="status"
@@ -1488,7 +1434,6 @@ export default function BlendPage() {
             details={details}
           />
 
-          {/* What the mix is made of */}
           {(combinedGenres.length > 0 || topBlendKeywords.length > 0) && (
             <div className="grid gap-4 border-t border-white/[0.07] pt-4 md:grid-cols-2">
               {combinedGenres.length > 0 && (
@@ -1531,7 +1476,6 @@ export default function BlendPage() {
         </div>
       </section>
 
-      {/* Quick-pick library */}
       {selectableCards.length > 0 && (
         <section className="space-y-3">
           <div>
@@ -1588,7 +1532,6 @@ export default function BlendPage() {
                       )
                     )}
 
-                    {/* Slot buttons slide up on hover (always visible on touch) */}
                     <div className="absolute inset-x-0 bottom-0 flex translate-y-0 gap-1 p-1.5 transition duration-300 md:translate-y-2 md:opacity-0 md:group-hover:translate-y-0 md:group-hover:opacity-100">
                       {slotKeys.map((key) => {
                         const isAssigned =
@@ -1622,7 +1565,6 @@ export default function BlendPage() {
         </section>
       )}
 
-      {/* Blend controls */}
       <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#14151a] p-3.5">
         <div className="flex flex-wrap items-center gap-1 rounded-full border border-white/10 bg-[#0d0e12] p-1 text-xs">
           {RANKING_OPTIONS.map((o) => (
@@ -1665,7 +1607,6 @@ export default function BlendPage() {
         </div>
       )}
 
-      {/* Results (revealed only after the machine finishes AND the API answers) */}
       <div ref={resultsRef} className="scroll-mt-20">
         {blendList.length < 2 ? (
           <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/15 py-16 text-center">
@@ -1723,7 +1664,6 @@ export default function BlendPage() {
         ) : null}
       </div>
 
-      {/* Floating pill: jump down to the results when they are off screen */}
       {showResults &&
         recommendations.length > 0 &&
         !refetching &&

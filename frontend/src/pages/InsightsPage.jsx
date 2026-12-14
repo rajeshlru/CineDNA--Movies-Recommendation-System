@@ -221,7 +221,6 @@ function StatCard({ icon: Icon, sublabel, label, delay = 0, children }) {
   );
 }
 
-/* Side-by-side Column Graph responding to genre hover/tap */
 function GenreColumnGraph({ items, colors, total, active, bind, onClear }) {
   const maxCount = Math.max(...items.map((i) => i.count), 1);
   const activeItem = items.find((i) => i.genre === active);
@@ -286,7 +285,6 @@ function GenreColumnGraph({ items, colors, total, active, bind, onClear }) {
         )}
       </div>
 
-      {/* Vertical columns */}
       <div className="relative mt-4 flex h-64 items-end justify-between gap-1.5 rounded-xl border border-white/[0.06] bg-[#07090e] px-3 pt-6 pb-2 sm:gap-2.5 sm:px-4">
         <div
           aria-hidden="true"
@@ -553,7 +551,6 @@ export default function InsightsPage() {
 
   return (
     <div className="relative mx-auto max-w-[1440px] space-y-8 px-5 pt-20 pb-28 sm:px-10 md:pt-8 lg:px-12">
-      {/* Header */}
       <div className="ins-rise flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-sm font-medium text-slate-300">
@@ -580,7 +577,6 @@ export default function InsightsPage() {
         </Link>
       </div>
 
-      {/* 1. Key engine metrics row */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={Database}
@@ -624,7 +620,6 @@ export default function InsightsPage() {
         </StatCard>
       </section>
 
-      {/* 2. Side-by-side: What's in the catalog + Live Genre Graph */}
       <section className="ins-rise ins-box p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -663,7 +658,6 @@ export default function InsightsPage() {
           </div>
         </div>
 
-        {/* Side-by-side: Left Genre Rows | Right Live Column Graph */}
         <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-12">
           <div className="grid gap-1.5 sm:grid-cols-2 lg:col-span-6">
             {genres.map((item, i) => {
@@ -734,9 +728,7 @@ export default function InsightsPage() {
         </div>
       </section>
 
-      {/* 3. Your taste + Preprocessing pipeline side by side */}
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* Your taste */}
         <section className="ins-rise ins-box flex flex-col justify-between gap-5 p-5 sm:p-7 lg:col-span-5">
           <div className="space-y-5">
             <div>
@@ -867,7 +859,6 @@ export default function InsightsPage() {
           )}
         </section>
 
-        {/* Preprocessing pipeline & artifacts */}
         <section className="ins-rise ins-box flex flex-col justify-between gap-5 p-5 sm:p-7 lg:col-span-7">
           <div className="space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -926,7 +917,6 @@ export default function InsightsPage() {
         </section>
       </div>
 
-      {/* 4. How results are ranked */}
       <section className="ins-rise space-y-4">
         <div>
           <h2 className="font-display text-xl font-bold text-white sm:text-2xl">

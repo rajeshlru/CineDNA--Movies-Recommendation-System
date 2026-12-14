@@ -145,10 +145,6 @@ const AVATAR_PRESETS = [
   { id: "violet", label: "Director", c1: "#581c87", c2: "#111827", icon: "🎥" },
 ];
 
-/* ------------------------------------------------------------------ */
-/* Taste helpers (read-only: they only look at your watchlist/history)  */
-/* ------------------------------------------------------------------ */
-
 const GENRE_HUES = {
   action: 18,
   adventure: 152,
@@ -208,33 +204,6 @@ function genresOf(movie) {
   return [];
 }
 
-/* Barcode drawn from your pass code, so it is unique to you */
-function Barcode({ code }) {
-  const bars = useMemo(() => {
-    let h = 7;
-    for (const ch of code) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    const out = [];
-    for (let i = 0; i < 46; i++) {
-      h = (h * 1103515245 + 12345) >>> 0;
-      out.push(1 + ((h >>> 16) % 3));
-    }
-    return out;
-  }, [code]);
-
-  return (
-    <div className="flex h-8 items-stretch gap-[2px]" aria-hidden="true">
-      {bars.map((w, i) => (
-        <span
-          key={i}
-          className="bg-white/75"
-          style={{ width: w, opacity: i % 7 === 0 ? 0.45 : 1 }}
-        />
-      ))}
-    </div>
-  );
-}
-
-/* Donut of your taste: hover a slice or a name to light it up */
 function TasteDonut({ genres, hover, setHover, ready, topLabel }) {
   const r = 54;
   const C = 2 * Math.PI * r;
@@ -734,7 +703,6 @@ export default function ProfilePage() {
     <div className="relative flex min-h-[100dvh] flex-col bg-[#06080d] pb-16 text-white selection:bg-[#e11d48]/30 selection:text-white lg:h-[100dvh] lg:overflow-hidden lg:pb-0">
       <style>{PROFILE_CSS}</style>
 
-      {/* Ambient Page Background */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -744,7 +712,6 @@ export default function ProfilePage() {
         <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_40%,transparent_55%,rgba(0,0,0,0.6)_100%)]" />
       </div>
 
-      {/* Floating Auto-Dismiss Toast Banner */}
       {statusMsg.text && (
         <div
           role="alert"
@@ -772,7 +739,6 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Compact Top Header Bar */}
       <header
         className={`relative z-10 mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between px-5 pt-4 pb-2.5 transition-all duration-500 sm:px-8 lg:px-12 ${
           mounted ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
@@ -800,10 +766,8 @@ export default function ProfilePage() {
         </button>
       </header>
 
-      {/* Main workspace */}
       <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-5 py-1.5 sm:px-8 lg:px-12 lg:pb-4">
         <div className="grid min-h-0 w-full gap-6 lg:grid-cols-12 lg:items-stretch">
-          {/* LEFT: CINEMA MEMBER PASS */}
           <aside
             className={`pf-tilt-wrap flex min-h-0 flex-col transition-all duration-500 delay-75 lg:col-span-4 ${
               mounted ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
@@ -815,7 +779,6 @@ export default function ProfilePage() {
               onPointerLeave={onCardLeave}
               className="pf-tilt relative flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#121827] via-[#0c1019] to-[#090c13] shadow-[0_30px_70px_rgba(0,0,0,0.85)]"
             >
-              {/* 35mm Film Sprocket Strips */}
               <div
                 aria-hidden="true"
                 className="pf-sprockets pointer-events-none absolute top-0 bottom-0 left-0 z-20 w-3.5 border-r border-white/[0.06] bg-white/[0.02]"
@@ -825,7 +788,6 @@ export default function ProfilePage() {
                 className="pf-sprockets pointer-events-none absolute top-0 right-0 bottom-0 z-20 w-3.5 border-l border-white/[0.06] bg-white/[0.02]"
               />
 
-              {/* Banner */}
               <div className="relative h-24 w-full shrink-0 overflow-hidden bg-gradient-to-r from-[#2b1020] via-[#131c31] to-[#0d2436]">
                 {coverBackdrop && (
                   <img
@@ -848,11 +810,8 @@ export default function ProfilePage() {
                   </span>
                 </div>
               </div>
-
-              {/* Pass body */}
               <div className="pf-scroll relative -mt-11 flex min-h-0 flex-1 flex-col justify-between overflow-y-auto px-6 pb-4 sm:px-7">
                 <div>
-                  {/* Avatar & Identity */}
                   <div className="flex flex-col items-center text-center">
                     <div className="group relative">
                       <div className="rounded-full bg-gradient-to-tr from-[#e11d48] via-violet-500/70 to-sky-400 p-[2.5px] shadow-[0_12px_35px_rgba(225,29,72,0.3)] transition-transform duration-300 group-hover:scale-[1.04]">
@@ -978,7 +937,6 @@ export default function ProfilePage() {
                     )}
                   </div>
 
-                  {/* Perforation line right above the stub */}
                   <div
                     aria-hidden="true"
                     className="relative mt-4 mb-3 flex shrink-0 items-center"
@@ -989,7 +947,6 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* Stub */}
                 <div className="space-y-3">
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
@@ -1027,7 +984,6 @@ export default function ProfilePage() {
                     </button>
                   </div>
 
-                  {/* Ticket stub metadata strip */}
                   <div className="grid grid-cols-2 divide-x divide-white/[0.08] rounded-xl border border-white/[0.07] bg-white/[0.025] py-1.5 text-center text-[10px] tracking-wider text-zinc-400 uppercase">
                     <span className="px-2">ADMIT ONE</span>
                     <span className="truncate px-2 font-mono text-zinc-300">
@@ -1039,7 +995,6 @@ export default function ProfilePage() {
             </div>
           </aside>
 
-          {/* RIGHT: WORKSPACE */}
           <main
             className={`flex h-full min-h-0 flex-col transition-all duration-500 delay-150 lg:col-span-8 ${
               mounted ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
@@ -1069,7 +1024,6 @@ export default function ProfilePage() {
               </div>
             ) : (
               <div className="flex h-full min-h-0 flex-1 flex-col gap-3.5">
-                {/* Sliding tab switcher */}
                 <div className="relative grid shrink-0 grid-cols-3 rounded-2xl border border-white/12 bg-[#0d111a]/95 p-1.5 shadow-lg backdrop-blur-xl">
                   <div
                     aria-hidden="true"
@@ -1101,7 +1055,6 @@ export default function ProfilePage() {
                   })}
                 </div>
 
-                {/* PANEL 1: PROFILE */}
                 {activeTab === "identity" && (
                   <form
                     key="identity"
@@ -1218,8 +1171,6 @@ export default function ProfilePage() {
                           </div>
                         </div>
                       </div>
-
-                      {/* Balanced summary strip */}
                       <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-center">
                         <div>
                           <p className="text-[10px] tracking-wider text-zinc-400 uppercase">
@@ -1267,7 +1218,6 @@ export default function ProfilePage() {
                   </form>
                 )}
 
-                {/* PANEL 2: MY TASTE */}
                 {activeTab === "taste" && (
                   <section
                     key="taste"
@@ -1386,8 +1336,6 @@ export default function ProfilePage() {
                     </div>
                   </section>
                 )}
-
-                {/* PANEL 3: LOGIN & SECURITY */}
                 {activeTab === "security" && (
                   <div
                     key="security"
@@ -1557,7 +1505,6 @@ export default function ProfilePage() {
                               </div>
                             </div>
 
-                            {/* 3-Segment Password Strength Bar */}
                             <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                               {[1, 2, 3].map((level) => (
                                 <div
@@ -1571,7 +1518,6 @@ export default function ProfilePage() {
                               ))}
                             </div>
 
-                            {/* Live checklist */}
                             <ul className="grid gap-1.5 text-[11px] sm:grid-cols-3">
                               {[
                                 { ok: newPass.length >= 6, t: "6+ characters" },
@@ -1624,7 +1570,6 @@ export default function ProfilePage() {
                         )}
                       </div>
 
-                      {/* Balanced security status bar */}
                       <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-center">
                         <div>
                           <p className="text-[10px] tracking-wider text-zinc-400 uppercase">

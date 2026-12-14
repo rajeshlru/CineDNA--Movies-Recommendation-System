@@ -15,11 +15,9 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { getRecommendations, fetchFeatured } from "../api/movieApi";
 import { useMovieContext } from "../context/MovieContext";
 
-/* Keeps shelf cards aligned on a fixed row height with zero vertical jump */
 const SHELF_POPUP_SAFE_CLASS =
   "[&_.mc-popup-card]:!h-[380px] sm:[&_.mc-popup-card]:!h-[410px] [&_.mc-popup-card:hover]:!translate-y-0 [&_.mc-popup-card:focus-within]:!translate-y-0";
 
-/* Reduces oversized rank numbers (1, 2, 3, 4...) inside Top 10 Ranked Matches */
 const RANK_NUMBER_SMALLER_CLASS =
   "[&_[class*='text-5xl']]:!text-3xl [&_[class*='text-6xl']]:!text-4xl [&_[class*='text-7xl']]:!text-4xl [&_[class*='text-8xl']]:!text-5xl [&_[class*='text-9xl']]:!text-5xl sm:[&_[class*='text-7xl']]:!text-5xl sm:[&_[class*='text-8xl']]:!text-5xl sm:[&_[class*='text-9xl']]:!text-6xl";
 
@@ -204,7 +202,6 @@ export default function DiscoverPage() {
 
   return (
     <div className="pb-24">
-      {/* 1. Full-Bleed Hero Banner */}
       {heroSlides.length > 0 ? (
         <HeroBanner
           slides={heroSlides}
@@ -229,9 +226,7 @@ export default function DiscoverPage() {
         )
       )}
 
-      {/* Movie shelves shifted slightly higher (-mt-12 / sm:-mt-14) */}
       <div className="relative z-20 -mt-6 space-y-10 px-4 pt-0 sm:-mt-14 sm:space-y-11 sm:px-8 md:pl-[92px] lg:pl-[104px] lg:pr-12">
-        {/* 2. Top 10 Ranked Matches */}
         <div
           className={`py-4 transition-opacity duration-300 ${SHELF_POPUP_SAFE_CLASS} ${RANK_NUMBER_SMALLER_CLASS} ${
             matchesLoading ? "animate-pulse opacity-60" : "opacity-100"
@@ -360,7 +355,6 @@ export default function DiscoverPage() {
           />
         </div>
 
-        {/* 3. Spotlight Featured Shelf */}
         <div className={`py-4 ${SHELF_POPUP_SAFE_CLASS}`}>
           <HorizontalShelf
             variant="spotlight"
@@ -372,7 +366,6 @@ export default function DiscoverPage() {
           />
         </div>
 
-        {/* 4. Recently Viewed */}
         <div className={`py-4 ${SHELF_POPUP_SAFE_CLASS}`}>
           <HorizontalShelf
             title="Recently Viewed"
@@ -419,7 +412,6 @@ export default function DiscoverPage() {
           />
         </div>
 
-        {/* 5. Your Watchlist */}
         <div className={`py-4 ${SHELF_POPUP_SAFE_CLASS}`}>
           <HorizontalShelf
             title="Your Watchlist"

@@ -1,9 +1,5 @@
 import { useRef } from "react";
 
-/**
- * Wraps any button-like child so it gently follows the cursor.
- * Respects reduced-motion preferences and leaves inner button states untouched.
- */
 export default function MagneticButton({
   children,
   strength = 0.18,

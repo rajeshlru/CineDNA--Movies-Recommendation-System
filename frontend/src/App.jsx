@@ -47,7 +47,6 @@ function AppShell() {
     return <div className="min-h-screen bg-[#04060c]" />;
   }
 
-  // Keep GetStartedPage mounted until BOTH auth succeeds AND the CineDNA C-break animation finishes
   if (
     (!user && !isGuest) ||
     !hasEnteredTab ||

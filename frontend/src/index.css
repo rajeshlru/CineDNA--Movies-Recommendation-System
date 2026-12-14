@@ -1,0 +1,385 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
+@import "tailwindcss";
+
+/* ───────── CineMatch Cinematic Design Tokens ───────── */
+:root {
+  --ease-cinema: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --bg-deep: #08090c;
+  --bg-obsidian: #0d0e12;
+  --bg-charcoal: #14151a;
+  --bg-graphite: #1b1d24;
+  --bg-soft: #23262f;
+  --accent-blue: #2563eb;
+  --accent-steel: #60a5fa;
+  --text-heading: #f4f5f7;
+  --text-section: #e4e6eb;
+  --text-body: #b4b9c4;
+  --text-meta: #8e94a4;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+  background-color: var(--bg-deep);
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg-deep);
+  color: var(--text-body);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", ui-sans-serif,
+    system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Plus Jakarta Sans",
+    "Inter", ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-deep);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(142, 148, 164, 0.25);
+  border-radius: 999px;
+  border: 2px solid var(--bg-deep);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(142, 148, 164, 0.45);
+}
+
+:focus-visible {
+  outline: 2px solid rgba(96, 165, 250, 0.85);
+  outline-offset: 2px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ───────── Surfaces ───────── */
+.cinema-surface,
+.apple-surface,
+.glass {
+  background: rgba(20, 21, 26, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 50px -24px rgba(0, 0, 0, 0.85);
+}
+
+.cinema-rail {
+  background: rgba(14, 15, 20, 0.94);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cinema-card {
+  background: #121318;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.glass-chip {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+/* ───────── Buttons (Restrained Cinema Blue & Neutral Surface) ───────── */
+.btn-primary,
+.btn-cinema-primary,
+.btn-apple-primary {
+  background: #2563eb;
+  color: #f8fafc;
+  font-weight: 600;
+  box-shadow: 0 10px 26px -10px rgba(37, 99, 235, 0.55);
+  transition:
+    transform 0.2s var(--ease-cinema),
+    background-color 0.2s ease,
+    box-shadow 0.25s ease,
+    opacity 0.2s ease;
+}
+.btn-primary:hover,
+.btn-cinema-primary:hover,
+.btn-apple-primary:hover {
+  background: #1d4ed8;
+  box-shadow: 0 12px 30px -10px rgba(37, 99, 235, 0.65);
+}
+.btn-primary:active,
+.btn-cinema-primary:active,
+.btn-apple-primary:active {
+  transform: scale(0.97);
+}
+.btn-primary:disabled,
+.btn-cinema-primary:disabled,
+.btn-apple-primary:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.btn-cinema-light {
+  background: #f4f5f7;
+  color: #08090c;
+  font-weight: 600;
+  transition:
+    transform 0.2s var(--ease-cinema),
+    background-color 0.2s ease;
+}
+.btn-cinema-light:hover {
+  background: #e2e5ea;
+}
+.btn-cinema-light:active {
+  transform: scale(0.97);
+}
+
+.btn-glass,
+.btn-cinema-secondary,
+.btn-apple-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e4e6eb;
+  font-weight: 600;
+  transition:
+    transform 0.2s var(--ease-cinema),
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+.btn-glass:hover,
+.btn-cinema-secondary:hover,
+.btn-apple-secondary:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #f4f5f7;
+}
+.btn-glass:active,
+.btn-cinema-secondary:active,
+.btn-apple-secondary:active {
+  transform: scale(0.97);
+}
+
+/* ───────── Subtle Cinema Atmosphere ───────── */
+.vignette {
+  background: radial-gradient(
+    ellipse at center,
+    transparent 60%,
+    rgba(0, 0, 0, 0.45) 100%
+  );
+}
+
+/* ───────── Skeleton Shimmer ───────── */
+.skeleton {
+  background: linear-gradient(
+    105deg,
+    #111216 25%,
+    #1b1d24 50%,
+    #111216 75%
+  );
+  background-size: 220% 100%;
+  animation: shimmer 1.5s linear infinite;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* ───────── Keyframes ───────── */
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes heroIn {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes heroTextIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes dropdownIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes barGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes gauge {
+  from {
+    stroke-dashoffset: var(--full);
+  }
+}
+
+.animate-card-in {
+  animation: cardIn 0.5s var(--ease-cinema) backwards;
+}
+.animate-hero-in {
+  animation: heroIn 0.55s var(--ease-cinema) backwards;
+}
+.animate-hero-text {
+  animation: heroTextIn 0.45s var(--ease-cinema) backwards;
+}
+.animate-page-in {
+  animation: pageIn 0.35s var(--ease-cinema) backwards;
+}
+.animate-fade-up {
+  animation: fadeUp 0.45s var(--ease-cinema) backwards;
+}
+.animate-pop-in {
+  animation: popIn 0.22s var(--ease-cinema) backwards;
+}
+.animate-modal-in {
+  animation: modalIn 0.28s var(--ease-spring) backwards;
+}
+.animate-dropdown-in {
+  animation: dropdownIn 0.18s var(--ease-cinema) backwards;
+}
+.animate-slide-up {
+  animation: slideUp 0.35s var(--ease-cinema) backwards;
+}
+.animate-breathe {
+  animation: breathe 11s ease-in-out infinite;
+}
+
+.bar-fill {
+  transform-origin: left center;
+  animation: barGrow 1s var(--ease-cinema) backwards;
+  animation-delay: var(--d, 0ms);
+}
+.gauge-arc {
+  animation: gauge 1.2s var(--ease-cinema) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

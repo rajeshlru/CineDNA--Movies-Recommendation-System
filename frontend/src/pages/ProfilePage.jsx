@@ -25,6 +25,7 @@ import {
   Ticket,
   Dna,
   Circle,
+  AlertTriangle,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useMovieContext } from "../context/MovieContext";
@@ -85,12 +86,19 @@ function getFriendlyAuthError(err) {
   const msg = err?.message || "";
 
   if (
+    code.includes("user-mismatch") ||
+    msg.includes("user-mismatch") ||
+    msg.includes("not your registered CineDNA account")
+  ) {
+    return "Please select your registered CineDNA account to delete. This is not your registered CineDNA account.";
+  }
+  if (
     code.includes("wrong-password") ||
     code.includes("invalid-credential") ||
     msg.includes("wrong-password") ||
     msg.includes("invalid-credential")
   ) {
-    return "Current password does not match our records.";
+    return "Password does not match our records.";
   }
   if (code.includes("weak-password") || msg.includes("weak-password")) {
     return "Password must be at least 6 characters long.";
@@ -99,7 +107,10 @@ function getFriendlyAuthError(err) {
     code.includes("requires-recent-login") ||
     msg.includes("requires-recent-login")
   ) {
-    return "Please sign out and sign in again before changing your password.";
+    return "Please sign out and sign in again to complete this action.";
+  }
+  if (code.includes("popup-closed-by-user")) {
+    return "Verification popup was closed before completing.";
   }
   if (code.includes("too-many-requests") || msg.includes("too-many-requests")) {
     return "Too many attempts. Please wait a few minutes and try again.";
@@ -111,7 +122,7 @@ function getFriendlyAuthError(err) {
     .trim();
   return cleaned && cleaned.toLowerCase() !== "error"
     ? cleaned
-    : "Current password is incorrect or could not be verified.";
+    : "Verification failed. Please try again.";
 }
 
 const GENRE_TAGS = [
@@ -210,7 +221,7 @@ function TasteDonut({ genres, hover, setHover, ready, topLabel }) {
   let acc = 0;
 
   return (
-    <div className="relative mx-auto aspect-square w-full max-w-[210px]">
+    <div className="relative mx-auto aspect-square w-full max-w-[190px] sm:max-w-[210px]">
       <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
         <circle
           cx="70"
@@ -271,11 +282,11 @@ function PosterRail({
   emptyCta,
 }) {
   return (
-    <section className="min-w-0">
+    <section className="w-full min-w-0 max-w-full overflow-hidden">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-zinc-200">
-          <Icon className={`h-3.5 w-3.5 ${accent}`} />
-          {title}
+          <Icon className={`h-3.5 w-3.5 shrink-0 ${accent}`} />
+          <span>{title}</span>
           <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] font-medium text-zinc-400">
             {items.length}
           </span>
@@ -283,7 +294,7 @@ function PosterRail({
       </div>
 
       {items.length === 0 ? (
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-dashed border-white/12 px-4 py-5 text-xs text-zinc-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-white/12 px-4 py-5 text-xs text-zinc-400">
           <span>{emptyText}</span>
           <button
             type="button"
@@ -294,14 +305,14 @@ function PosterRail({
           </button>
         </div>
       ) : (
-        <div className="pf-scroll -mx-1 flex gap-3 overflow-x-auto px-1 pt-1 pb-2">
+        <div className="pf-scroll flex w-full max-w-full gap-2.5 overflow-x-auto pt-1 pb-2 sm:gap-3">
           {items.slice(0, 12).map((m, i) => (
             <button
               key={m.id || m.title || i}
               type="button"
               onClick={() => onOpen(m)}
               title={m.title}
-              className="group w-[84px] shrink-0 text-left sm:w-[96px]"
+              className="group w-[78px] shrink-0 text-left sm:w-[96px]"
             >
               <div className="relative aspect-[2/3] overflow-hidden rounded-lg border border-white/10 bg-[#161b26] transition duration-300 group-hover:-translate-y-1.5 group-hover:border-white/35 group-hover:shadow-[0_16px_30px_-12px_rgba(0,0,0,0.9)]">
                 {m.poster_url ? (
@@ -389,6 +400,7 @@ export default function ProfilePage() {
     updateUserProfileDetails,
     changeUserPassword,
     sendResetEmail,
+    deleteUserAccount,
     logout,
   } = useAuth();
   const { watchlist, recentlyViewed, pushToast } = useMovieContext();
@@ -406,6 +418,12 @@ export default function ProfilePage() {
   const [showNewPass, setShowNewPass] = useState(false);
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [savingPass, setSavingPass] = useState(false);
+
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletePass, setDeletePass] = useState("");
+  const [showDeletePass, setShowDeletePass] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   const [statusMsg, setStatusMsg] = useState({ type: "", text: "" });
   const [activeTab, setActiveTab] = useState("identity");
@@ -441,9 +459,17 @@ export default function ProfilePage() {
     return () => cancelAnimationFrame(raf);
   }, [activeTab]);
 
+  const authProviderId = user?.providerData?.[0]?.providerId || "";
   const isEmailUser = Boolean(
     user?.providerData?.some((p) => p.providerId === "password"),
   );
+  const providerLabel =
+    authProviderId === "google.com"
+      ? "Google"
+      : authProviderId === "github.com"
+        ? "GitHub"
+        : authProviderId || "your sign-in provider";
+
   const initialLetter = (nameInput || displayName || "G")
     .charAt(0)
     .toUpperCase();
@@ -658,6 +684,38 @@ export default function ProfilePage() {
     navigate("/welcome", { replace: true });
   };
 
+  const handleConfirmDeleteAccount = async (e) => {
+    e.preventDefault();
+    if (!user) return;
+    if (isEmailUser && !deletePass.trim()) {
+      const msg = "Please enter your password to delete your account.";
+      setDeleteError(msg);
+      setStatusMsg({ type: "error", text: msg });
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteError("");
+    setStatusMsg({ type: "", text: "" });
+    try {
+      await deleteUserAccount(deletePass);
+      setShowDeleteModal(false);
+      setDeletePass("");
+      setDeleteError("");
+      pushToast("Your CineDNA account has been deleted");
+      navigate("/welcome", { replace: true });
+    } catch (err) {
+      const friendlyMsg = getFriendlyAuthError(err);
+      setDeleteError(friendlyMsg);
+      setStatusMsg({
+        type: "error",
+        text: friendlyMsg,
+      });
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
   const openMovie = (m) =>
     navigate(`/movie/${encodeURIComponent(m.title)}`, { state: { movie: m } });
 
@@ -700,7 +758,7 @@ export default function ProfilePage() {
     "w-full rounded-xl border border-white/10 bg-[#141926]/90 py-2.5 pr-4 pl-10 text-sm text-white shadow-inner outline-none transition-all";
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col bg-[#06080d] pb-16 text-white selection:bg-[#e11d48]/30 selection:text-white lg:h-[100dvh] lg:overflow-hidden lg:pb-0">
+    <div className="relative flex min-h-[100dvh] w-full max-w-full flex-col overflow-x-hidden bg-[#06080d] pb-16 text-white selection:bg-[#e11d48]/30 selection:text-white lg:h-[100dvh] lg:overflow-hidden lg:pb-0">
       <style>{PROFILE_CSS}</style>
 
       <div
@@ -715,7 +773,7 @@ export default function ProfilePage() {
       {statusMsg.text && (
         <div
           role="alert"
-          className={`fixed top-4 right-5 left-5 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all duration-300 sm:left-auto ${
+          className={`fixed top-4 right-4 left-4 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs font-medium shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-2xl transition-all duration-300 sm:right-5 sm:left-auto ${
             statusMsg.type === "success"
               ? "border-emerald-500/35 bg-[#0b1d17]/95 text-emerald-200"
               : "border-rose-500/35 bg-[#210d12]/95 text-rose-200"
@@ -739,16 +797,146 @@ export default function ProfilePage() {
         </div>
       )}
 
+      {showDeleteModal && user && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+        >
+          <form
+            onSubmit={handleConfirmDeleteAccount}
+            className="pf-rise w-full max-w-md rounded-3xl border border-rose-500/30 bg-[#0f131d] p-5 shadow-[0_25px_70px_rgba(0,0,0,0.9)] sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/15 text-rose-400">
+                  <AlertTriangle className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-display text-base font-bold text-white sm:text-lg">
+                    Delete CineDNA Account?
+                  </h3>
+                  <p className="text-[11px] text-zinc-400">
+                    This action is permanent and cannot be undone.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setDeletePass("");
+                  setDeleteError("");
+                }}
+                className="rounded-lg p-1 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="mt-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3.5 text-xs leading-relaxed text-zinc-300">
+              Your profile details, custom avatar, watchlist, and viewing
+              history will be permanently erased from CineDNA.
+            </p>
+
+            {isEmailUser ? (
+              <div className="mt-4">
+                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
+                  Confirm Current Password
+                </label>
+                <div className="relative">
+                  <Lock className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#6e768a]" />
+                  <input
+                    type={showDeletePass ? "text" : "password"}
+                    required
+                    value={deletePass}
+                    onChange={(e) => {
+                      setDeletePass(e.target.value);
+                      if (deleteError) setDeleteError("");
+                    }}
+                    placeholder="Enter your password"
+                    className={`${fieldCls} pr-10 focus:border-rose-500/50`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowDeletePass((prev) => !prev)}
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-[#6e768a] transition hover:text-white"
+                  >
+                    {showDeletePass ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-4 rounded-2xl border border-sky-500/25 bg-sky-500/10 p-3.5 text-xs leading-relaxed text-sky-200">
+                <p>
+                  You entered with{" "}
+                  <span className="font-bold text-white">{providerLabel}</span>{" "}
+                  sign up. In order to delete, please verify with your{" "}
+                  <span className="font-semibold text-white">
+                    {user?.email || providerLabel}
+                  </span>{" "}
+                  account.
+                </p>
+              </div>
+            )}
+
+            {deleteError && (
+              <div className="mt-3.5 flex items-start gap-2 rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3 text-xs font-medium text-rose-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setShowDeleteModal(false);
+                  setDeletePass("");
+                  setDeleteError("");
+                }}
+                className="rounded-xl border border-white/12 bg-white/[0.05] px-4 py-2.5 text-xs font-semibold text-zinc-200 transition hover:bg-white/10"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={deletingAccount}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-[0_8px_24px_rgba(225,29,72,0.35)] transition hover:bg-rose-500 disabled:opacity-60"
+              >
+                {deletingAccount ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>
+                      {isEmailUser
+                        ? "Yes, Delete Forever"
+                        : `Verify with ${providerLabel} & Delete`}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <header
-        className={`relative z-10 mx-auto flex w-full max-w-7xl shrink-0 items-center justify-between px-5 pt-4 pb-2.5 transition-all duration-500 sm:px-8 lg:px-12 ${
+        className={`relative z-10 mx-auto flex w-full max-w-7xl shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 pt-4 pb-2.5 transition-all duration-500 sm:px-8 lg:px-12 ${
           mounted ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >
-        <div className="flex items-center gap-2.5 text-xs font-semibold tracking-wider text-zinc-300 uppercase">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] shadow-inner">
+        <div className="flex min-w-0 items-center gap-2 text-xs font-semibold tracking-wider text-zinc-300 uppercase">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] shadow-inner">
             <Clapperboard className="h-3.5 w-3.5 text-[#e11d48]" />
           </span>
-          <span>
+          <span className="truncate">
             <span className="text-sky-400">
               {displayName || "Guest"}&apos;s
             </span>{" "}
@@ -756,20 +944,36 @@ export default function ProfilePage() {
           </span>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSignOut}
-          className="group inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.04] px-4 py-1.5 text-xs font-semibold text-zinc-200 backdrop-blur-md transition-all duration-200 hover:border-rose-500/45 hover:bg-rose-600/20 hover:text-white active:scale-95"
-        >
-          <LogOut className="h-3.5 w-3.5 text-rose-400 transition-transform duration-200 group-hover:-translate-x-0.5" />
-          <span>{isGuest ? "Exit Guest Mode" : "Sign Out"}</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="group inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-zinc-200 backdrop-blur-md transition-all duration-200 hover:border-white/25 hover:bg-white/10 hover:text-white active:scale-95 sm:gap-2 sm:px-4 sm:text-xs"
+          >
+            <LogOut className="h-3.5 w-3.5 text-sky-400 transition-transform duration-200 group-hover:-translate-x-0.5" />
+            <span>{isGuest ? "Exit Guest Mode" : "Sign Out"}</span>
+          </button>
+
+          {user && !isGuest && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError("");
+                setShowDeleteModal(true);
+              }}
+              className="group inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[11px] font-semibold text-rose-300 backdrop-blur-md transition-all duration-200 hover:border-rose-500/60 hover:bg-rose-600/25 hover:text-white active:scale-95 sm:gap-2 sm:px-4 sm:text-xs"
+            >
+              <Trash2 className="h-3.5 w-3.5 text-rose-400 transition-transform duration-200 group-hover:scale-110" />
+              <span>Delete Account</span>
+            </button>
+          )}
+        </div>
       </header>
 
-      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-5 py-1.5 sm:px-8 lg:px-12 lg:pb-4">
-        <div className="grid min-h-0 w-full gap-6 lg:grid-cols-12 lg:items-stretch">
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-4 py-1.5 sm:px-8 lg:px-12 lg:pb-4">
+        <div className="grid min-h-0 w-full min-w-0 grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
           <aside
-            className={`pf-tilt-wrap flex min-h-0 flex-col transition-all duration-500 delay-75 lg:col-span-4 ${
+            className={`pf-tilt-wrap flex min-h-0 w-full min-w-0 flex-col transition-all duration-500 delay-75 lg:col-span-4 ${
               mounted ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
             }`}
           >
@@ -777,7 +981,7 @@ export default function ProfilePage() {
               ref={cardRef}
               onPointerMove={onCardMove}
               onPointerLeave={onCardLeave}
-              className="pf-tilt relative flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#121827] via-[#0c1019] to-[#090c13] shadow-[0_30px_70px_rgba(0,0,0,0.85)]"
+              className="pf-tilt relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#121827] via-[#0c1019] to-[#090c13] shadow-[0_30px_70px_rgba(0,0,0,0.85)]"
             >
               <div
                 aria-hidden="true"
@@ -996,7 +1200,7 @@ export default function ProfilePage() {
           </aside>
 
           <main
-            className={`flex h-full min-h-0 flex-col transition-all duration-500 delay-150 lg:col-span-8 ${
+            className={`flex h-full min-h-0 w-full min-w-0 flex-col transition-all duration-500 delay-150 lg:col-span-8 ${
               mounted ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
             }`}
           >
@@ -1023,8 +1227,8 @@ export default function ProfilePage() {
                 </button>
               </div>
             ) : (
-              <div className="flex h-full min-h-0 flex-1 flex-col gap-3.5">
-                <div className="relative grid shrink-0 grid-cols-3 rounded-2xl border border-white/12 bg-[#0d111a]/95 p-1.5 shadow-lg backdrop-blur-xl">
+              <div className="flex h-full min-h-0 w-full min-w-0 flex-1 flex-col gap-3.5">
+                <div className="relative grid w-full shrink-0 grid-cols-3 rounded-2xl border border-white/12 bg-[#0d111a]/95 p-1.5 shadow-lg backdrop-blur-xl">
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-xl border border-white/12 bg-gradient-to-r from-[#1b2234] to-[#151b29] shadow-md transition-transform duration-300 ease-out"
@@ -1042,14 +1246,16 @@ export default function ProfilePage() {
                         type="button"
                         onClick={() => setActiveTab(t.id)}
                         aria-pressed={on}
-                        className={`relative z-10 flex items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-colors duration-200 sm:text-sm ${
+                        className={`relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-xl px-1 py-2 text-[11px] font-semibold transition-colors duration-200 sm:gap-2 sm:text-sm ${
                           on
                             ? "text-white"
                             : "text-[#8e96aa] hover:text-zinc-200"
                         }`}
                       >
-                        <Icon className={`h-4 w-4 ${t.tint}`} />
-                        <span>{t.label}</span>
+                        <Icon
+                          className={`h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4 ${t.tint}`}
+                        />
+                        <span className="truncate">{t.label}</span>
                       </button>
                     );
                   })}
@@ -1059,14 +1265,14 @@ export default function ProfilePage() {
                   <form
                     key="identity"
                     onSubmit={handleSaveProfile}
-                    className="pf-rise relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#101521] via-[#0c1019] to-[#0a0d14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+                    className="pf-rise relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#101521] via-[#0c1019] to-[#0a0d14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
                   >
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
                     />
 
-                    <div className="pf-scroll flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto p-5 sm:p-6">
+                    <div className="pf-scroll flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto p-4 sm:p-6">
                       <div className="space-y-4">
                         <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3">
                           <div>
@@ -1171,7 +1377,7 @@ export default function ProfilePage() {
                           </div>
                         </div>
                       </div>
-                      <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-center">
+                      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-center sm:gap-2.5">
                         <div>
                           <p className="text-[10px] tracking-wider text-zinc-400 uppercase">
                             Pass ID
@@ -1199,7 +1405,7 @@ export default function ProfilePage() {
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-white/[0.08] bg-[#0a0d14]/80 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+                    <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-white/[0.08] bg-[#0a0d14]/80 px-4 py-3.5 sm:flex-row sm:items-center sm:px-6">
                       <p className="text-[11px] text-[#7a8296]">
                         Changes reflect immediately across your CineDNA profile.
                       </p>
@@ -1221,15 +1427,15 @@ export default function ProfilePage() {
                 {activeTab === "taste" && (
                   <section
                     key="taste"
-                    className="pf-rise relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#101521] via-[#0c1019] to-[#0a0d14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+                    className="pf-rise relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#101521] via-[#0c1019] to-[#0a0d14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
                   >
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
                     />
-                    <div className="pf-scroll min-h-0 flex-1 space-y-5 overflow-y-auto p-5 sm:p-6">
+                    <div className="pf-scroll min-h-0 w-full min-w-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto p-4 sm:p-6">
                       <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-3">
-                        <div>
+                        <div className="min-w-0">
                           <h2 className="font-display text-lg font-bold text-white">
                             Your Taste DNA
                           </h2>
@@ -1237,14 +1443,14 @@ export default function ProfilePage() {
                             Built from the films in your watchlist and history.
                           </p>
                         </div>
-                        <span className="hidden items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-300 sm:inline-flex">
+                        <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-amber-400/20 bg-amber-400/10 px-3 py-1 text-[11px] font-medium text-amber-300 sm:inline-flex">
                           <Dna className="h-3 w-3" />
                           {watchlist.length + recentlyViewed.length} films
                         </span>
                       </div>
 
                       {taste.list.length > 0 ? (
-                        <div className="grid items-center gap-6 sm:grid-cols-[210px_1fr]">
+                        <div className="grid w-full min-w-0 grid-cols-1 items-center gap-5 sm:grid-cols-[200px_1fr] sm:gap-6">
                           <TasteDonut
                             genres={taste.list}
                             hover={hoverGenre}
@@ -1253,13 +1459,13 @@ export default function ProfilePage() {
                             topLabel={taste.archetype}
                           />
 
-                          <ul className="space-y-2">
+                          <ul className="w-full min-w-0 space-y-2">
                             {taste.list.map((g, i) => (
                               <li
                                 key={g.name}
                                 onMouseEnter={() => setHoverGenre(g.name)}
                                 onMouseLeave={() => setHoverGenre(null)}
-                                className={`cursor-default rounded-xl px-3 py-1.5 transition ${
+                                className={`cursor-default rounded-xl px-2.5 py-1.5 transition sm:px-3 ${
                                   hoverGenre === g.name
                                     ? "bg-white/[0.06]"
                                     : hoverGenre
@@ -1267,19 +1473,19 @@ export default function ProfilePage() {
                                       : ""
                                 }`}
                               >
-                                <div className="flex items-center justify-between text-xs">
-                                  <span className="flex items-center gap-2 font-semibold text-zinc-100">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <span className="flex min-w-0 items-center gap-2 font-semibold text-zinc-100">
                                     <span
-                                      className="h-2.5 w-2.5 rounded-full"
+                                      className="h-2.5 w-2.5 shrink-0 rounded-full"
                                       style={{ backgroundColor: g.color }}
                                     />
-                                    {g.name}
+                                    <span className="truncate">{g.name}</span>
                                   </span>
-                                  <span className="font-mono text-[11px] text-zinc-400">
+                                  <span className="shrink-0 font-mono text-[11px] text-zinc-400">
                                     {g.pct}%
                                   </span>
                                 </div>
-                                <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.07]">
+                                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
                                   <div
                                     className="pf-fillbar h-full rounded-full"
                                     style={{
@@ -1294,7 +1500,7 @@ export default function ProfilePage() {
                           </ul>
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 py-8 text-center">
+                        <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/12 px-4 py-8 text-center">
                           <Dna className="h-7 w-7 text-zinc-500" />
                           <p className="text-sm font-semibold text-white">
                             Your taste is still a mystery
@@ -1336,17 +1542,18 @@ export default function ProfilePage() {
                     </div>
                   </section>
                 )}
+
                 {activeTab === "security" && (
                   <div
                     key="security"
-                    className="pf-rise relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#101521] via-[#0c1019] to-[#0a0d14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+                    className="pf-rise relative flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-b from-[#101521] via-[#0c1019] to-[#0a0d14] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl"
                   >
                     <div
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent"
                     />
 
-                    <div className="pf-scroll flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto p-5 sm:p-6">
+                    <div className="pf-scroll flex min-h-0 flex-1 flex-col justify-between gap-4 overflow-y-auto p-4 sm:p-6">
                       <div>
                         <div className="relative flex items-start justify-between border-b border-white/[0.08] pb-3">
                           <div>
@@ -1570,7 +1777,7 @@ export default function ProfilePage() {
                         )}
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-center">
+                      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-center sm:gap-2.5">
                         <div>
                           <p className="text-[10px] tracking-wider text-zinc-400 uppercase">
                             Sign-In Method
@@ -1602,7 +1809,7 @@ export default function ProfilePage() {
                     </div>
 
                     {isEmailUser && (
-                      <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-white/[0.08] bg-[#0a0d14]/80 px-5 py-3.5 sm:flex-row sm:items-center sm:px-6">
+                      <div className="flex shrink-0 flex-col justify-between gap-3 border-t border-white/[0.08] bg-[#0a0d14]/80 px-4 py-3.5 sm:flex-row sm:items-center sm:px-6">
                         <p className="text-[11px] text-[#7a8296]">
                           Use 8+ characters with numbers for stronger security.
                         </p>

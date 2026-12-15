@@ -1,4 +1,12 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import {
+  useState,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  memo,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import { Play, Layers, Wand2, Cpu, ArrowRight, Volume2 } from "lucide-react";
 import { fetchMovieDetails } from "../api/movieApi";
@@ -12,6 +20,10 @@ const WIDE_ASPECT = 1.25;
 const PORTRAIT = { top: 48, w: 421, h: 515 };
 const FINGER_IN_PORTRAIT = { x: 90, y: 176 };
 const SPOT = { w: 135, h: 181 };
+
+const EASE = "cubic-bezier(0.22,1,0.36,1)";
+const ROTATE_MS = 3400;
+const MASTER_VOLUME = 1.6;
 
 const RING_MOVIES = [
   {
@@ -212,14 +224,14 @@ function buildWideSlots(DW) {
 }
 
 function buildTallSlots(cx, cy, uc, rxFactor) {
-  const rx = 146 * rxFactor;
-  const ry = 170;
+  const rx = 168 * rxFactor;
+  const ry = 196;
   const slots = [
     {
-      cx: cx - 77 * uc,
-      cy: cy - 99 * uc,
-      w: 88 * uc,
-      h: 118 * uc,
+      cx: cx - 90 * uc,
+      cy: cy - 114 * uc,
+      w: 92 * uc,
+      h: 126 * uc,
       rotY: 6,
       op: 1,
       z: 35,
@@ -232,8 +244,8 @@ function buildTallSlots(cx, cy, uc, rxFactor) {
       let dx = cosA * rx;
       const dy = sinA * ry;
 
-      if (Math.abs(dx) < 50 && Math.abs(dy) < 86) {
-        dx += cosA >= 0 ? 52 : -52;
+      if (Math.abs(dx) < 76 && Math.abs(dy) < 115) {
+        dx += cosA >= 0 ? 78 : -78;
       }
 
       const z =
@@ -242,8 +254,8 @@ function buildTallSlots(cx, cy, uc, rxFactor) {
       return {
         cx: cx + dx * uc,
         cy: cy + dy * uc,
-        w: 52 * uc,
-        h: 74 * uc,
+        w: 56 * uc,
+        h: 80 * uc,
         rotY: Math.round(-cosA * 26),
         op: Number((0.62 + ((sinA + 1) / 2) * 0.28).toFixed(2)),
         z,
@@ -341,390 +353,434 @@ const SURGE_RING_COLORS = [
   "rgba(167,139,250,0.85)",
 ];
 
+const DUST = Array.from({ length: 16 }, (_, i) => {
+  const bokeh = i % 4 === 3;
+  const tint = ["rgba(186,214,255,", "rgba(255,120,130,", "rgba(255,255,255,"][
+    i % 3
+  ];
+  return {
+    left: `${(i * 37 + 11) % 96}%`,
+    top: `${22 + ((i * 53 + 7) % 70)}%`,
+    size: bokeh ? 34 + (i % 5) * 9 : 1.6 + (i % 3) * 0.9,
+    dx: (i % 2 ? 1 : -1) * (12 + (i % 4) * 9),
+    dur: 14 + (i % 5) * 2.6,
+    delay: -((i * 1.9) % 15),
+    op: bokeh ? 0.5 : 0.75,
+    bg: bokeh
+      ? `radial-gradient(circle, ${tint}0.2), transparent 70%)`
+      : `${tint}0.85)`,
+    glow: bokeh ? "none" : `0 0 8px ${tint}0.8)`,
+  };
+});
+
+const SPARKS = Array.from({ length: 20 }, (_, i) => {
+  const a = (i / 20) * Math.PI * 2 + (i % 2) * 0.12;
+  const d = 24 + ((i * 7) % 5) * 7;
+  return {
+    sx: Number((Math.cos(a) * d).toFixed(1)),
+    sy: Number((Math.sin(a) * d).toFixed(1)),
+    sa: Math.round((a * 180) / Math.PI),
+    len: 10 + (i % 3) * 6,
+    bg: i % 3 === 0 ? "#ffffff" : i % 3 === 1 ? "#ff5a66" : "#7dd3fc",
+  };
+});
+
 function upgradeHD(url) {
   if (!url) return url;
   return url
-    .replace(/_V1_SX\d+\.jpg/i, "_V1_SX1200.jpg")
+    .replace(/_V1_SX\d+\.jpg/i, "_V1_SX640.jpg")
     .replace("600x600bb", "1200x1200bb");
 }
 
-async function playCineDnaSound(onReadyCtx, getAnimStartTime) {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    const ctx = new AudioCtx();
-    onReadyCtx?.(ctx);
+function createNoiseBuffer(ctx) {
+  const noiseBuf = ctx.createBuffer(
+    1,
+    Math.floor(ctx.sampleRate * 2),
+    ctx.sampleRate,
+  );
+  const nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
 
-    if (ctx.state === "suspended") {
-      await ctx.resume().catch(() => {});
-    }
+function scheduleCineDnaSound(ctx, noiseBuf, base) {
+  const now = ctx.currentTime;
+  const at = (x) => Math.max(now, base + Math.max(0, x));
 
-    const animStartMs = getAnimStartTime?.();
-    const elapsedSec =
-      typeof animStartMs === "number"
-        ? Math.max(0, (performance.now() - animStartMs) / 1000)
-        : 0;
-    const baseTime = ctx.currentTime - elapsedSec;
-    const at = (x) => Math.max(ctx.currentTime, baseTime + Math.max(0, x));
+  const compressor = ctx.createDynamicsCompressor();
+  compressor.threshold.setValueAtTime(-9, now);
+  compressor.knee.setValueAtTime(12, now);
+  compressor.ratio.setValueAtTime(8, now);
+  compressor.attack.setValueAtTime(0.002, now);
+  compressor.release.setValueAtTime(0.42, now);
 
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.setValueAtTime(-9, ctx.currentTime);
-    compressor.knee.setValueAtTime(12, ctx.currentTime);
-    compressor.ratio.setValueAtTime(8, ctx.currentTime);
-    compressor.attack.setValueAtTime(0.002, ctx.currentTime);
-    compressor.release.setValueAtTime(0.42, ctx.currentTime);
+  const masterGain = ctx.createGain();
+  masterGain.gain.setValueAtTime(MASTER_VOLUME, now);
 
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(2.1, ctx.currentTime);
-    compressor.connect(masterGain);
-    masterGain.connect(ctx.destination);
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.setValueAtTime(-3, now);
+  limiter.knee.setValueAtTime(0, now);
+  limiter.ratio.setValueAtTime(20, now);
+  limiter.attack.setValueAtTime(0.001, now);
+  limiter.release.setValueAtTime(0.2, now);
 
-    const noiseBuf = ctx.createBuffer(
-      1,
-      Math.floor(ctx.sampleRate * 2),
-      ctx.sampleRate,
+  compressor.connect(masterGain);
+  masterGain.connect(limiter);
+  limiter.connect(ctx.destination);
+
+  const noiseHit = (
+    t,
+    dur,
+    { type = "bandpass", f0, f1, q = 1, peak = 0.2, attack = 0.01 },
+  ) => {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const flt = ctx.createBiquadFilter();
+    flt.type = type;
+    flt.Q.setValueAtTime(q, t);
+    flt.frequency.setValueAtTime(f0, t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(compressor);
+    src.start(t, Math.random() * Math.max(0, 1.9 - dur));
+    src.stop(t + dur + 0.03);
+  };
+
+  const tone = (
+    t,
+    freq,
+    dur,
+    peak,
+    { type = "sine", f1 = null, attack = 0.006 } = {},
+  ) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (f1) osc.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(compressor);
+    osc.start(t);
+    osc.stop(t + dur + 0.03);
+  };
+
+  const tudumHit = (startTime, startFreq, endFreq, duration, peakGain) => {
+    const osc = ctx.createOscillator();
+    const sub = ctx.createOscillator();
+    const bodyFilter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+
+    osc.type = "triangle";
+    sub.type = "sine";
+
+    osc.frequency.setValueAtTime(startFreq, startTime);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + 0.15);
+
+    sub.frequency.setValueAtTime(startFreq * 0.5, startTime);
+    sub.frequency.exponentialRampToValueAtTime(endFreq * 0.5, startTime + 0.24);
+
+    bodyFilter.type = "lowpass";
+    bodyFilter.frequency.setValueAtTime(500, startTime);
+    bodyFilter.frequency.exponentialRampToValueAtTime(
+      130,
+      startTime + duration,
     );
-    const nd = noiseBuf.getChannelData(0);
-    for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
 
-    const noiseHit = (
-      t,
-      dur,
-      { type = "bandpass", f0, f1, q = 1, peak = 0.2, attack = 0.01 },
-    ) => {
-      const src = ctx.createBufferSource();
-      src.buffer = noiseBuf;
-      const flt = ctx.createBiquadFilter();
-      flt.type = type;
-      flt.Q.setValueAtTime(q, t);
-      flt.frequency.setValueAtTime(f0, t);
-      flt.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(peak, t + attack);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(flt);
-      flt.connect(g);
-      g.connect(compressor);
-      src.start(t, Math.random() * Math.max(0, 1.9 - dur));
-      src.stop(t + dur + 0.03);
-    };
+    gain.gain.setValueAtTime(0.0005, startTime);
+    gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
 
-    const tone = (
-      t,
-      freq,
-      dur,
-      peak,
-      { type = "sine", f1 = null, attack = 0.006 } = {},
-    ) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, t);
-      if (f1) osc.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.7);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(peak, t + attack);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      osc.connect(g);
-      g.connect(compressor);
-      osc.start(t);
-      osc.stop(t + dur + 0.03);
-    };
+    osc.connect(bodyFilter);
+    sub.connect(bodyFilter);
+    bodyFilter.connect(gain);
+    gain.connect(compressor);
 
-    const tudumHit = (startTime, startFreq, endFreq, duration, peakGain) => {
-      const osc = ctx.createOscillator();
-      const sub = ctx.createOscillator();
-      const bodyFilter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
+    osc.start(startTime);
+    sub.start(startTime);
+    osc.stop(startTime + duration + 0.03);
+    sub.stop(startTime + duration + 0.03);
+  };
 
-      osc.type = "triangle";
-      sub.type = "sine";
-
-      osc.frequency.setValueAtTime(startFreq, startTime);
-      osc.frequency.exponentialRampToValueAtTime(endFreq, startTime + 0.15);
-
-      sub.frequency.setValueAtTime(startFreq * 0.5, startTime);
-      sub.frequency.exponentialRampToValueAtTime(
-        endFreq * 0.5,
-        startTime + 0.24,
-      );
-
-      bodyFilter.type = "lowpass";
-      bodyFilter.frequency.setValueAtTime(500, startTime);
-      bodyFilter.frequency.exponentialRampToValueAtTime(
-        130,
-        startTime + duration,
-      );
-
-      gain.gain.setValueAtTime(0.0005, startTime);
-      gain.gain.exponentialRampToValueAtTime(peakGain, startTime + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-      osc.connect(bodyFilter);
-      sub.connect(bodyFilter);
-      bodyFilter.connect(gain);
-      gain.connect(compressor);
-
-      osc.start(startTime);
-      sub.start(startTime);
-      osc.stop(startTime + duration + 0.03);
-      sub.stop(startTime + duration + 0.03);
-    };
-
-    const playShinyBarCut = (cutT, i) => {
-      const k = 1 + i * 0.24;
-      noiseHit(at(cutT - 0.08), 0.13, {
-        type: "bandpass",
-        f0: 1500 * k,
-        f1: 7600 * k,
-        q: 6.5,
-        peak: 0.38,
-        attack: 0.015,
-      });
-      noiseHit(at(cutT), 0.24, {
-        type: "highpass",
-        f0: 2500 * k,
-        f1: 950,
-        q: 1.8,
-        peak: 0.6,
+  const playShinyBarCut = (cutT, i) => {
+    const k = 1 + i * 0.24;
+    noiseHit(at(cutT - 0.08), 0.13, {
+      type: "bandpass",
+      f0: 1500 * k,
+      f1: 7600 * k,
+      q: 6.5,
+      peak: 0.38,
+      attack: 0.015,
+    });
+    noiseHit(at(cutT), 0.24, {
+      type: "highpass",
+      f0: 2500 * k,
+      f1: 950,
+      q: 1.8,
+      peak: 0.6,
+      attack: 0.002,
+    });
+    tone(at(cutT), 240 * k, 0.15, 0.62, {
+      type: "triangle",
+      f1: 52,
+      attack: 0.002,
+    });
+    [3520, 4820, 6340].forEach((f, j) =>
+      tone(at(cutT + j * 0.01), f * k * (1 + j * 0.015), 0.28 + j * 0.05, 0.1, {
+        type: "sine",
         attack: 0.002,
-      });
-      tone(at(cutT), 240 * k, 0.15, 0.62, {
-        type: "triangle",
-        f1: 52,
-        attack: 0.002,
-      });
-      [3520, 4820, 6340].forEach((f, j) =>
-        tone(
-          at(cutT + j * 0.01),
-          f * k * (1 + j * 0.015),
-          0.28 + j * 0.05,
-          0.1,
-          { type: "sine", attack: 0.002 },
-        ),
-      );
-    };
-
-    BAR_CUT_TIMES.forEach((cutT, i) => {
-      playShinyBarCut(cutT, i);
-    });
-
-    const tensionOsc = ctx.createOscillator();
-    const tensionFilter = ctx.createBiquadFilter();
-    const tensionGain = ctx.createGain();
-
-    tensionOsc.type = "sawtooth";
-    tensionOsc.frequency.setValueAtTime(55, at(BAR_CUT_TIMES[0]));
-    tensionOsc.frequency.exponentialRampToValueAtTime(
-      208,
-      at(TL.impact - 0.02),
+      }),
     );
+  };
 
-    tensionFilter.type = "bandpass";
-    tensionFilter.Q.setValueAtTime(5.0, at(BAR_CUT_TIMES[0]));
-    tensionFilter.frequency.setValueAtTime(190, at(BAR_CUT_TIMES[0]));
-    tensionFilter.frequency.exponentialRampToValueAtTime(
-      1640,
-      at(TL.impact - 0.02),
-    );
+  BAR_CUT_TIMES.forEach((cutT, i) => {
+    playShinyBarCut(cutT, i);
+  });
 
-    tensionGain.gain.setValueAtTime(0.0005, at(BAR_CUT_TIMES[0]));
-    tensionGain.gain.linearRampToValueAtTime(0.18, at(TL.impact - 0.45));
-    tensionGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.impact + 0.04));
+  const tensionOsc = ctx.createOscillator();
+  const tensionFilter = ctx.createBiquadFilter();
+  const tensionGain = ctx.createGain();
 
-    tensionOsc.connect(tensionFilter);
-    tensionFilter.connect(tensionGain);
-    tensionGain.connect(compressor);
-    tensionOsc.start(at(BAR_CUT_TIMES[0]));
-    tensionOsc.stop(at(TL.impact + 0.07));
+  tensionOsc.type = "sawtooth";
+  tensionOsc.frequency.setValueAtTime(55, at(BAR_CUT_TIMES[0]));
+  tensionOsc.frequency.exponentialRampToValueAtTime(208, at(TL.impact - 0.02));
 
-    T_REJOIN.forEach((r, i) => {
-      const f = [880, 1174.66, 1567.98][i];
-      noiseHit(at(r - 0.11), 0.15, {
-        f0: 550,
-        f1: 3900,
-        q: 3.8,
-        peak: 0.16,
-        attack: 0.09,
-      });
-      tone(at(r), f, 0.55, 0.13);
-      tone(at(r), f * 2, 0.38, 0.05, { type: "triangle" });
-      tone(at(r), 116 * (1 + i * 0.12), 0.2, 0.32, { f1: 72, attack: 0.004 });
+  tensionFilter.type = "bandpass";
+  tensionFilter.Q.setValueAtTime(5.0, at(BAR_CUT_TIMES[0]));
+  tensionFilter.frequency.setValueAtTime(190, at(BAR_CUT_TIMES[0]));
+  tensionFilter.frequency.exponentialRampToValueAtTime(
+    1640,
+    at(TL.impact - 0.02),
+  );
+
+  tensionGain.gain.setValueAtTime(0.0005, at(BAR_CUT_TIMES[0]));
+  tensionGain.gain.linearRampToValueAtTime(0.18, at(TL.impact - 0.45));
+  tensionGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.impact + 0.04));
+
+  tensionOsc.connect(tensionFilter);
+  tensionFilter.connect(tensionGain);
+  tensionGain.connect(compressor);
+  tensionOsc.start(at(BAR_CUT_TIMES[0]));
+  tensionOsc.stop(at(TL.impact + 0.07));
+
+  T_REJOIN.forEach((r, i) => {
+    const f = [880, 1174.66, 1567.98][i];
+    noiseHit(at(r - 0.11), 0.15, {
+      f0: 550,
+      f1: 3900,
+      q: 3.8,
+      peak: 0.16,
+      attack: 0.09,
     });
+    tone(at(r), f, 0.55, 0.13);
+    tone(at(r), f * 2, 0.38, 0.05, { type: "triangle" });
+    tone(at(r), 116 * (1 + i * 0.12), 0.2, 0.32, { f1: 72, attack: 0.004 });
+  });
 
-    T_SURGE.forEach((sg, i) => {
-      const k = 1 + i * 0.17;
-      noiseHit(at(sg - 0.06), 0.65, {
-        f0: 260 * k,
-        f1: 4500 * k,
-        q: 2.6,
-        peak: 0.4,
-        attack: 0.15,
-      });
-      tone(at(sg), 96, 0.52, 0.45, { f1: 38, attack: 0.008 });
+  T_SURGE.forEach((sg, i) => {
+    const k = 1 + i * 0.17;
+    noiseHit(at(sg - 0.06), 0.65, {
+      f0: 260 * k,
+      f1: 4500 * k,
+      q: 2.6,
+      peak: 0.4,
+      attack: 0.15,
     });
+    tone(at(sg), 96, 0.52, 0.45, { f1: 38, attack: 0.008 });
+  });
 
-    tudumHit(at(TL.impact), 156, 52, 0.45, 0.98);
-    tudumHit(at(TL.reveal), 110, 29, 1.95, 1.0);
-    tudumHit(at(TL.dna), 132, 40, 0.85, 0.85);
+  tudumHit(at(TL.impact), 156, 52, 0.45, 0.98);
+  tudumHit(at(TL.reveal), 110, 29, 1.95, 1.0);
+  tudumHit(at(TL.dna), 132, 40, 0.85, 0.85);
 
-    const swell = ctx.createBufferSource();
-    swell.buffer = noiseBuf;
-    const swellFilter = ctx.createBiquadFilter();
-    swellFilter.type = "bandpass";
-    swellFilter.Q.setValueAtTime(3.8, at(TL.reveal));
-    swellFilter.frequency.setValueAtTime(220, at(TL.reveal));
-    swellFilter.frequency.exponentialRampToValueAtTime(
-      3100,
-      at(TL.reveal + 0.65),
-    );
-    swellFilter.frequency.exponentialRampToValueAtTime(
-      340,
-      at(TL.reveal + 1.32),
-    );
-    const swellGain = ctx.createGain();
-    swellGain.gain.setValueAtTime(0.0001, at(TL.reveal));
-    swellGain.gain.linearRampToValueAtTime(0.32, at(TL.reveal + 0.6));
-    swellGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.reveal + 1.35));
-    swell.connect(swellFilter);
-    swellFilter.connect(swellGain);
-    swellGain.connect(compressor);
-    swell.start(at(TL.reveal), 0.3);
-    swell.stop(at(TL.reveal + 1.38));
+  const swell = ctx.createBufferSource();
+  swell.buffer = noiseBuf;
+  const swellFilter = ctx.createBiquadFilter();
+  swellFilter.type = "bandpass";
+  swellFilter.Q.setValueAtTime(3.8, at(TL.reveal));
+  swellFilter.frequency.setValueAtTime(220, at(TL.reveal));
+  swellFilter.frequency.exponentialRampToValueAtTime(
+    3100,
+    at(TL.reveal + 0.65),
+  );
+  swellFilter.frequency.exponentialRampToValueAtTime(340, at(TL.reveal + 1.32));
+  const swellGain = ctx.createGain();
+  swellGain.gain.setValueAtTime(0.0001, at(TL.reveal));
+  swellGain.gain.linearRampToValueAtTime(0.32, at(TL.reveal + 0.6));
+  swellGain.gain.exponentialRampToValueAtTime(0.0001, at(TL.reveal + 1.35));
+  swell.connect(swellFilter);
+  swellFilter.connect(swellGain);
+  swellGain.connect(compressor);
+  swell.start(at(TL.reveal), 0.3);
+  swell.stop(at(TL.reveal + 1.38));
 
-    const chordNotes = [
-      { freq: 65.41, type: "sine", peak: 0.14, delay: TL.reveal + 0.08 },
-      { freq: 130.81, type: "sawtooth", peak: 0.082, delay: TL.reveal + 0.18 },
-      { freq: 196.0, type: "triangle", peak: 0.075, delay: TL.dna + 0.02 },
-      { freq: 246.94, type: "sawtooth", peak: 0.056, delay: TL.dna + 0.1 },
-      { freq: 293.66, type: "triangle", peak: 0.056, delay: TL.dna + 0.18 },
-      { freq: 392.0, type: "sine", peak: 0.065, delay: TL.ai },
-    ];
+  const chordNotes = [
+    { freq: 65.41, type: "sine", peak: 0.14, delay: TL.reveal + 0.08 },
+    { freq: 130.81, type: "sawtooth", peak: 0.082, delay: TL.reveal + 0.18 },
+    { freq: 196.0, type: "triangle", peak: 0.075, delay: TL.dna + 0.02 },
+    { freq: 246.94, type: "sawtooth", peak: 0.056, delay: TL.dna + 0.1 },
+    { freq: 293.66, type: "triangle", peak: 0.056, delay: TL.dna + 0.18 },
+    { freq: 392.0, type: "sine", peak: 0.065, delay: TL.ai },
+  ];
 
-    chordNotes.forEach(({ freq, type, peak, delay }) => {
-      const osc = ctx.createOscillator();
-      const lpf = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
+  chordNotes.forEach(({ freq, type, peak, delay }) => {
+    const osc = ctx.createOscillator();
+    const lpf = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
 
-      osc.type = type;
-      osc.frequency.setValueAtTime(freq, at(delay));
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, at(delay));
 
-      lpf.type = "lowpass";
-      lpf.frequency.setValueAtTime(240, at(delay));
-      lpf.frequency.exponentialRampToValueAtTime(3400, at(delay + 1.5));
-      lpf.frequency.exponentialRampToValueAtTime(920, at(TL.fadeOut + 0.4));
+    lpf.type = "lowpass";
+    lpf.frequency.setValueAtTime(240, at(delay));
+    lpf.frequency.exponentialRampToValueAtTime(3400, at(delay + 1.5));
+    lpf.frequency.exponentialRampToValueAtTime(920, at(TL.fadeOut + 0.4));
 
-      gain.gain.setValueAtTime(0.0001, at(delay));
-      gain.gain.linearRampToValueAtTime(peak, at(delay + 1.0));
-      gain.gain.exponentialRampToValueAtTime(0.0001, at(TL.fadeOut + 0.45));
+    gain.gain.setValueAtTime(0.0001, at(delay));
+    gain.gain.linearRampToValueAtTime(peak, at(delay + 1.0));
+    gain.gain.exponentialRampToValueAtTime(0.0001, at(TL.fadeOut + 0.45));
 
-      osc.connect(lpf);
-      lpf.connect(gain);
-      gain.connect(compressor);
+    osc.connect(lpf);
+    lpf.connect(gain);
+    gain.connect(compressor);
 
-      osc.start(at(delay));
-      osc.stop(at(TL.fadeOut + 0.5));
-    });
+    osc.start(at(delay));
+    osc.stop(at(TL.fadeOut + 0.5));
+  });
 
-    tone(at(TL.ai), 784, 1.15, 0.085, { attack: 0.004 });
-    [1568, 2093, 2637].forEach((f, j) =>
-      tone(at(TL.ai + j * 0.08), f, 0.88, 0.065, { attack: 0.004 }),
-    );
+  tone(at(TL.ai), 784, 1.15, 0.085, { attack: 0.004 });
+  [1568, 2093, 2637].forEach((f, j) =>
+    tone(at(TL.ai + j * 0.08), f, 0.88, 0.065, { attack: 0.004 }),
+  );
 
-    noiseHit(at(TL.sub), 1.45, {
-      f0: 5400,
-      f1: 8000,
-      q: 1.2,
-      peak: 0.028,
-      attack: 0.8,
-    });
+  noiseHit(at(TL.sub), 1.45, {
+    f0: 5400,
+    f1: 8000,
+    q: 1.2,
+    peak: 0.028,
+    attack: 0.8,
+  });
 
-    return ctx;
-  } catch {
-    return null;
-  }
+  return {
+    stop() {
+      try {
+        const t = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(t);
+        masterGain.gain.setTargetAtTime(0, t, 0.03);
+        setTimeout(() => {
+          try {
+            masterGain.disconnect();
+            limiter.disconnect();
+          } catch {}
+        }, 260);
+      } catch {}
+    },
+  };
 }
 
 const CARD_STYLE = {
   wide: {
     persp: 900,
     padSpot: 4,
-    pad: 2.5,
     rSpot: 15,
-    r: 11,
     rInSpot: 11,
-    rIn: 8,
     tag: 8.5,
     title: 12,
-    glowSpot: "0 0 44px rgba(125,211,252,0.78), 0 22px 50px rgba(0,0,0,0.75)",
-    glow: "0 10px 24px rgba(0,0,0,0.72)",
-    ms: 650,
+    glowSpot: "0 0 44px rgba(125,211,252,0.7), 0 22px 50px rgba(0,0,0,0.75)",
+    glow: "0 10px 24px rgba(0,0,0,0.65)",
+    ms: 1100,
   },
   tall: {
     persp: 800,
     padSpot: 3,
-    pad: 2,
     rSpot: 13,
-    r: 9,
     rInSpot: 10,
-    rIn: 7,
     tag: 7.5,
     title: 10,
-    glowSpot: "0 0 32px rgba(125,211,252,0.8), 0 16px 34px rgba(0,0,0,0.8)",
-    glow: "0 8px 18px rgba(0,0,0,0.75)",
-    ms: 620,
+    glowSpot: "0 0 32px rgba(125,211,252,0.72), 0 16px 34px rgba(0,0,0,0.8)",
+    glow: "0 8px 18px rgba(0,0,0,0.7)",
+    ms: 1000,
   },
 };
 
-function OrbitCard({ movie, poster, slot, variant, k, onSelect }) {
+const OrbitCard = memo(function OrbitCard({
+  movie,
+  idx,
+  poster,
+  slot,
+  base,
+  variant,
+  k,
+  onSelectIdx,
+}) {
   const c = CARD_STYLE[variant];
   const spot = Boolean(slot.spot);
-  const cardMovie = {
-    ...movie,
-    poster_url: poster || upgradeHD(movie.poster_url) || null,
-  };
+  const cardMovie = useMemo(
+    () => ({
+      ...movie,
+      poster_url: poster || upgradeHD(movie.poster_url) || null,
+    }),
+    [movie, poster],
+  );
+
+  const x = slot.cx - base.w / 2;
+  const y = slot.cy - base.h / 2;
+  const sx = slot.w / base.w;
+  const sy = slot.h / base.h;
+  const t = `${c.ms}ms ${EASE}`;
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      aria-label={`Show ${movie.title}`}
-      title={movie.title}
+    <div
+      className="gs-card"
       style={{
         position: "absolute",
-        left: slot.cx - slot.w / 2,
-        top: slot.cy - slot.h / 2,
-        width: slot.w,
-        height: slot.h,
-        transform: `perspective(${c.persp}px) rotateY(${slot.rotY}deg)`,
+        left: 0,
+        top: 0,
+        width: base.w,
+        height: base.h,
+        transform: `translate3d(${x}px, ${y}px, 0) perspective(${c.persp}px) rotateY(${slot.rotY}deg) scale(${sx}, ${sy})`,
         opacity: slot.op,
         zIndex: slot.z,
-        padding: (spot ? c.padSpot : c.pad) * k,
-        borderRadius: (spot ? c.rSpot : c.r) * k,
-        border: spot ? "2px solid #e0f2fe" : "1px solid rgba(180,210,245,0.34)",
-        background: spot ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.06)",
-        backdropFilter: spot ? "blur(8px)" : "blur(4px)",
-        boxShadow: spot ? c.glowSpot : c.glow,
-        transition: `all ${c.ms}ms cubic-bezier(0.22,1,0.36,1)`,
+        transition: `transform ${t}, opacity ${t}`,
+        "--fd": `${-(idx % 9) * 0.8}s`,
       }}
-      className={
-        spot
-          ? "overflow-hidden brightness-105 hover:brightness-110"
-          : "overflow-hidden hover:!opacity-100"
-      }
     >
-      <div
-        className="relative h-full w-full overflow-hidden bg-black/45"
-        style={{ borderRadius: (spot ? c.rInSpot : c.rIn) * k }}
+      <button
+        type="button"
+        onClick={() => onSelectIdx(idx)}
+        aria-label={`Show ${movie.title}`}
+        title={movie.title}
+        className="block h-full w-full cursor-pointer overflow-hidden"
+        style={{
+          padding: c.padSpot * k,
+          borderRadius: c.rSpot * k,
+          border: "1px solid rgba(180,210,245,0.34)",
+          background: "rgba(255,255,255,0.09)",
+          boxShadow: c.glow,
+        }}
       >
-        <PosterArtwork
-          movie={cardMovie}
-          className="relative h-full w-full object-cover"
-        />
-        {spot && (
+        <div
+          className="relative h-full w-full overflow-hidden bg-black/45"
+          style={{ borderRadius: c.rInSpot * k }}
+        >
+          <PosterArtwork
+            movie={cardMovie}
+            className="relative h-full w-full object-cover"
+          />
           <div
             className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/95 via-black/60 to-transparent text-left"
-            style={{ padding: 10 * k }}
+            style={{
+              padding: 10 * k,
+              opacity: spot ? 1 : 0,
+              transition: `opacity ${t}`,
+            }}
           >
             <span
               className="inline-block rounded font-extrabold tracking-wider text-black uppercase"
@@ -743,11 +799,22 @@ function OrbitCard({ movie, poster, slot, variant, k, onSelect }) {
               {movie.title}
             </p>
           </div>
-        )}
-      </div>
-    </button>
+        </div>
+      </button>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          borderRadius: c.rSpot * k,
+          border: "2px solid #e0f2fe",
+          boxShadow: c.glowSpot,
+          opacity: spot ? 1 : 0,
+          transition: `opacity ${t}`,
+        }}
+      />
+    </div>
   );
-}
+});
 
 function Ripples({ x, y, k }) {
   const base = { width: 78 * k, height: 20 * k };
@@ -758,16 +825,19 @@ function Ripples({ x, y, k }) {
       style={{ left: x, top: y, width: 0, height: 0 }}
     >
       <span
-        style={{ animation: "rippleWave 2s ease-out infinite", ...base }}
-        className="absolute top-0 left-0 rounded-full border-2 border-white/95 shadow-[0_0_16px_rgba(186,230,253,1)]"
+        style={{ animation: "rippleWave 2.6s ease-out infinite", ...base }}
+        className="gs-live absolute top-0 left-0 rounded-full border-2 border-white/90 shadow-[0_0_16px_rgba(186,230,253,1)]"
       />
       <span
-        style={{ animation: "rippleWave 2s ease-out 0.65s infinite", ...base }}
-        className="absolute top-0 left-0 rounded-full border border-sky-200/85"
+        style={{
+          animation: "rippleWave 2.6s ease-out 0.85s infinite",
+          ...base,
+        }}
+        className="gs-live absolute top-0 left-0 rounded-full border border-sky-200/80"
       />
       <span
-        style={{ animation: "rippleWave 2s ease-out 1.3s infinite", ...base }}
-        className="absolute top-0 left-0 rounded-full border border-sky-100/60"
+        style={{ animation: "rippleWave 2.6s ease-out 1.7s infinite", ...base }}
+        className="gs-live absolute top-0 left-0 rounded-full border border-sky-100/55"
       />
     </div>
   );
@@ -778,14 +848,45 @@ function Portrait({ photoError, onError, style, wide }) {
     <div className="pointer-events-none absolute z-20" style={style}>
       <div
         aria-hidden="true"
-        className="absolute rounded-full bg-gradient-to-tr from-sky-500/20 via-indigo-400/12 to-red-500/15 blur-3xl"
-        style={{ inset: wide ? 32 : 18 }}
+        className="gs-breath absolute rounded-full"
+        style={{
+          inset: wide ? 32 : 18,
+          background:
+            "radial-gradient(closest-side, rgba(56,189,248,0.2), rgba(129,140,248,0.11) 55%, rgba(239,68,68,0.08) 80%, transparent)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="gs-breath absolute rounded-full"
+        style={{
+          left: "-14%",
+          top: "18%",
+          width: "46%",
+          height: "64%",
+          background:
+            "radial-gradient(closest-side, rgba(229,9,20,0.26), transparent)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="gs-breath absolute rounded-full"
+        style={{
+          right: "-14%",
+          top: "18%",
+          width: "46%",
+          height: "64%",
+          animationDelay: "-4.5s",
+          background:
+            "radial-gradient(closest-side, rgba(56,189,248,0.26), transparent)",
+        }}
       />
       {!photoError ? (
         <img
           src="/creator.jpg"
           alt="CineDNA Creator"
           onError={onError}
+          decoding="async"
+          draggable={false}
           className="relative h-full w-full object-cover object-top brightness-105 contrast-105 drop-shadow-[0_18px_42px_rgba(0,0,0,0.9)]"
           style={{
             WebkitMaskImage:
@@ -795,7 +896,7 @@ function Portrait({ photoError, onError, style, wide }) {
           }}
         />
       ) : (
-        <div className="relative mx-auto mt-[18%] flex h-[52%] w-[62%] flex-col items-center justify-center rounded-3xl border border-white/15 bg-white/[0.05] p-4 text-center backdrop-blur-xl">
+        <div className="relative mx-auto mt-[18%] flex h-[52%] w-[62%] flex-col items-center justify-center rounded-3xl border border-white/15 bg-white/[0.05] p-4 text-center">
           <span className="font-display text-2xl font-black text-white">
             CINE<span className="text-sky-400">DNA</span>
           </span>
@@ -808,24 +909,27 @@ function Portrait({ photoError, onError, style, wide }) {
   );
 }
 
+const GRAIN =
+  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
+
 const PAGE_CSS = `
+.gs { height: 100vh; height: 100dvh; -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+
 @keyframes rippleWave {
   0% { transform: translate(-50%, -50%) scale(0.5); opacity: 0.95; }
   100% { transform: translate(-50%, -50%) scale(2.1); opacity: 0; }
 }
 @keyframes cSlowBreakCut {
   0% { transform: translate(0,0) rotate(0deg) scale(1); opacity: 1; }
-  52% {
-    transform: translate(var(--slice-dx, -24px), var(--slice-dy, -34px)) rotate(var(--slice-rot, -15deg)) scale(1.11);
-    opacity: 1;
-    filter: brightness(1.48) drop-shadow(0 0 38px rgba(255, 51, 65, 0.98));
-  }
-  78% {
-    transform: translate(0,0) rotate(0deg) scale(1.24);
-    opacity: 1;
-    filter: brightness(1.65) drop-shadow(0 0 64px rgba(255, 51, 65, 1));
-  }
-  100% { transform: translate(0,0) rotate(0deg) scale(7.2); opacity: 0; filter: blur(12px); }
+  52% { transform: translate(var(--slice-dx, -24px), var(--slice-dy, -34px)) rotate(var(--slice-rot, -15deg)) scale(1.11); opacity: 1; }
+  78% { transform: translate(0,0) rotate(0deg) scale(1.24); opacity: 1; }
+  100% { transform: translate(0,0) rotate(0deg) scale(7.2); opacity: 0; }
+}
+@keyframes cGlowPulse {
+  0% { opacity: 0; transform: scale(0.7); }
+  52% { opacity: 0.85; transform: scale(1.15); }
+  78% { opacity: 1; transform: scale(1.4); }
+  100% { opacity: 0; transform: scale(2.6); }
 }
 @keyframes slowRazorSlash {
   0% { transform: translateX(-140%) rotate(var(--rz, -24deg)); opacity: 0; }
@@ -851,39 +955,39 @@ const PAGE_CSS = `
   100% { opacity: 0; transform: scale(1.9); }
 }
 @keyframes dnaBackdropShine {
-  0% { opacity: 0; transform: scale(0.84) rotate(0deg); }
-  45% { opacity: 1; transform: scale(1.06) rotate(10deg); }
-  100% { opacity: 0.78; transform: scale(1.16) rotate(18deg); }
+  0% { opacity: 0; transform: scale(0.78) rotate(0deg); }
+  50% { opacity: 0.92; transform: scale(0.98) rotate(8deg); }
+  100% { opacity: 0.68; transform: scale(1.04) rotate(14deg); }
 }
 @keyframes anamorphicBeam {
-  0% { opacity: 0; transform: scaleX(0.25); filter: blur(10px); }
-  35% { opacity: 0.9; transform: scaleX(1.08); filter: blur(2px); }
-  100% { opacity: 0; transform: scaleX(1.45); filter: blur(14px); }
+  0% { opacity: 0; transform: scaleX(0.25); }
+  35% { opacity: 0.9; transform: scaleX(1.08); }
+  100% { opacity: 0; transform: scaleX(1.45); }
 }
 @keyframes cineSlowJoin {
-  0% { opacity: 0; transform: translateX(-44px) scale(0.92); filter: blur(12px); }
-  55% { opacity: 0.85; transform: translateX(-11px) scale(0.99); filter: blur(2px); }
-  100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translate3d(-44px,0,0) scale(0.92); }
+  55% { opacity: 0.85; transform: translate3d(-11px,0,0) scale(0.99); }
+  100% { opacity: 1; transform: translate3d(0,0,0) scale(1); }
 }
 @keyframes dnaSlowJoin {
-  0% { opacity: 0; transform: translateX(52px) scale(0.9); filter: blur(14px); }
-  50% { opacity: 0.78; transform: translateX(15px) scale(0.98); filter: blur(3px); }
-  100% { opacity: 1; transform: translateX(0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translate3d(52px,0,0) scale(0.9); }
+  50% { opacity: 0.78; transform: translate3d(15px,0,0) scale(0.98); }
+  100% { opacity: 1; transform: translate3d(0,0,0) scale(1); }
 }
 @keyframes cineDnaAiReveal {
-  0% { opacity: 0; transform: translateY(16px) scale(0.8); filter: blur(10px); }
-  65% { opacity: 0.92; transform: translateY(2px) scale(1.04); filter: blur(1px); }
-  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translate3d(0,16px,0) scale(0.8); }
+  65% { opacity: 0.92; transform: translate3d(0,2px,0) scale(1.04); }
+  100% { opacity: 1; transform: translate3d(0,0,0) scale(1); }
 }
 @keyframes topWelcomeReveal {
-  0% { opacity: 0; transform: translate(-50%, -18px) scale(0.92); filter: blur(8px); }
-  100% { opacity: 1; transform: translate(-50%, 0) scale(1); filter: blur(0); }
+  0% { opacity: 0; transform: translate(-50%, -18px) scale(0.92); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
 }
 @keyframes subFade {
-  0% { opacity: 0; letter-spacing: 0.5em; }
-  100% { opacity: 1; letter-spacing: 0.3em; }
+  0% { opacity: 0; transform: translate3d(0,8px,0); }
+  100% { opacity: 1; transform: translate3d(0,0,0); }
 }
-@keyframes spotGlow { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
+@keyframes spotGlow { 0%, 100% { opacity: .78; } 50% { opacity: 1; } }
 @keyframes ambientDrift {
   0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
   50% { transform: scale(1.05) translate3d(1%, -1%, 0); }
@@ -896,55 +1000,141 @@ const PAGE_CSS = `
   100% { opacity: 0; transform: scale(2.5); }
 }
 @keyframes impactShake {
-  0%, 100% { transform: translate(0,0) scale(1); }
-  18% { transform: translate(-6px, 3px) scale(1.014); }
-  36% { transform: translate(5px, -3px) scale(1.018); }
-  54% { transform: translate(-3px, 2px) scale(1.008); }
-  74% { transform: translate(2px, -1px) scale(1.004); }
+  0%, 100% { transform: translate3d(0,0,0) scale(1); }
+  18% { transform: translate3d(-4px,2px,0) scale(1.01); }
+  36% { transform: translate3d(3px,-2px,0) scale(1.014); }
+  54% { transform: translate3d(-2px,1px,0) scale(1.006); }
+  74% { transform: translate3d(1px,-1px,0) scale(1.003); }
 }
-@keyframes aiPulse {
-  0%, 100% { box-shadow: 0 0 40px rgba(56,189,248,.62), 0 0 18px rgba(229,9,20,.25), inset 0 1px 0 rgba(255,255,255,.4); }
-  50% { box-shadow: 0 0 68px rgba(56,189,248,.92), 0 0 28px rgba(129,140,248,.4), inset 0 1px 0 rgba(255,255,255,.55); }
+@keyframes aiGlow { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+
+@keyframes gsFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gsRise { from { opacity: 0; transform: translate3d(0,14px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@keyframes gsDrop { from { opacity: 0; transform: translate3d(0,-10px,0); } to { opacity: 1; transform: translate3d(0,0,0); } }
+@keyframes gsBarGrow { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: scaleY(1); } }
+@keyframes gsBreath { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes gsFloat { 0%, 100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-3px,0); } }
+@keyframes gsDust {
+  0% { opacity: 0; transform: translate3d(0,0,0) scale(.8); }
+  18% { opacity: var(--do, .7); }
+  82% { opacity: var(--do, .7); }
+  100% { opacity: 0; transform: translate3d(var(--dx, 16px),-110px,0) scale(1.15); }
 }
+@keyframes gsGridDrift {
+  0% { transform: scale(1.02) translate3d(-1%,0,0); }
+  100% { transform: scale(1.06) translate3d(1%,-1%,0); }
+}
+@keyframes gsBtnSheen {
+  0%, 62% { transform: translate3d(-160%,0,0) skewX(-18deg); }
+  100% { transform: translate3d(420%,0,0) skewX(-18deg); }
+}
+@keyframes gsSweep {
+  0% { transform: translate3d(-80%,0,0) skewX(-16deg); opacity: 0; }
+  6% { opacity: 1; }
+  40% { opacity: 1; }
+  46%, 100% { transform: translate3d(380%,0,0) skewX(-16deg); opacity: 0; }
+}
+@keyframes sparkOut {
+  0% { opacity: 0; transform: translate3d(0,0,0) rotate(var(--sa, 0deg)) scaleX(1); }
+  10% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(calc(var(--sx, 0) * 1vmin), calc(var(--sy, 0) * 1vmin), 0) rotate(var(--sa, 0deg)) scaleX(.25); }
+}
+@keyframes gsLeak {
+  0% { opacity: 0; transform: translate3d(-230%,0,0) skewX(-14deg); }
+  25% { opacity: 1; }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(230%,0,0) skewX(-14deg); }
+}
+@keyframes logoGlint {
+  0% { opacity: 0; transform: translate3d(-34vw,0,0) skewX(-18deg); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(34vw,0,0) skewX(-18deg); }
+}
+@keyframes lineGrow {
+  0% { opacity: 0; transform: scaleX(0); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+.gs-fade-in { animation: gsFade 1.7s ${EASE} .1s backwards; }
+.gs-live, .gs-ambient, .gs-sweep { will-change: transform, opacity; }
+.gs-ambient { animation: ambientDrift 16s ease-in-out infinite; }
+.gs-sweep { animation: gsSweep 18s linear 2.5s infinite; }
+.gs-breath { animation: gsBreath 9s ease-in-out infinite; will-change: opacity; }
+.gs-grid { animation: gsGridDrift 28s ease-in-out infinite alternate; will-change: transform; }
+.gs-dust { position: absolute; border-radius: 999px; opacity: 0; animation: gsDust var(--dd, 16s) linear var(--dl, 0s) infinite; }
+.gs-card { will-change: transform, opacity; }
+.gs-card button, .gs-card > span { animation: gsFloat 7s ease-in-out var(--fd, 0s) infinite; }
+.gs-card:hover { opacity: 1 !important; }
+.gs-card button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.gs-grain { background-image: ${GRAIN}; background-size: 160px 160px; opacity: .05; }
+
+.gs[data-launching="1"] .gs-live,
+.gs[data-launching="1"] .gs-ambient,
+.gs[data-launching="1"] .gs-sweep,
+.gs[data-launching="1"] .gs-breath,
+.gs[data-launching="1"] .gs-grid,
+.gs[data-launching="1"] .gs-card button,
+.gs[data-launching="1"] .gs-card > span,
+.gs[data-launching="1"] .gs-btn::after,
+.gs[data-auth="1"] .gs-live,
+.gs[data-auth="1"] .gs-sweep,
+.gs[data-auth="1"] .gs-card button,
+.gs[data-auth="1"] .gs-card > span,
+.gs[data-auth="1"] .gs-btn::after { animation-play-state: paused !important; }
+.gs[data-resizing="1"] .gs-card { transition: none !important; }
+
+.gs-launch[data-run="0"] * { animation-play-state: paused !important; }
 
 .gs-header, .gs-footer { position: absolute; left: 0; right: 0; z-index: 40; }
-.gs-header { top: 0; display: flex; align-items: center; justify-content: space-between; }
+.gs-header { top: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; isolation: isolate; animation: gsDrop 1s ${EASE} .25s backwards; }
+.gs-header::before { content: ""; position: absolute; inset: 0 0 -22px 0; z-index: -1; pointer-events: none; background: linear-gradient(to bottom, rgba(4,6,12,.7), transparent); }
 .gs-footer { bottom: 0; display: flex; }
 
-.gs-logo { display: flex; align-items: center; gap: calc(8 * var(--u)); }
-.gs-dot { width: max(8px, calc(10 * var(--u))); height: max(8px, calc(10 * var(--u))); border-radius: 999px; background: #ef4444; box-shadow: 0 0 14px rgba(239,68,68,1); }
-.gs-logo-text { font-size: max(16px, calc(20 * var(--u))); font-weight: 900; letter-spacing: .02em; color: #fff; text-shadow: 0 0 14px rgba(255,255,255,.45); }
-.gs-logo-text span { color: #ef4444; text-shadow: 0 0 14px rgba(239,68,68,.95); }
+.gs-logo { display: flex; align-items: center; gap: calc(8 * var(--u)); flex: none; }
+.gs-logo-text { font-size: max(16px, calc(20 * var(--u))); font-weight: 900; letter-spacing: .02em; color: #fff; text-shadow: 0 0 14px rgba(255,255,255,.4); }
+.gs-logo-text span { color: #ef4444; text-shadow: 0 0 14px rgba(239,68,68,.9); }
 
-.gs-pill { border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.07); color: rgba(255,255,255,.88); font-weight: 600; backdrop-filter: blur(16px); border-radius: 999px; white-space: nowrap; display: flex; align-items: center; }
+.gs-pill { min-width: 0; overflow: hidden; border: 1px solid rgba(255,255,255,.16); background: linear-gradient(180deg, rgba(255,255,255,.09), rgba(255,255,255,.04)); box-shadow: inset 0 1px 0 rgba(255,255,255,.1); color: rgba(255,255,255,.88); font-weight: 600; border-radius: 999px; white-space: nowrap; display: flex; align-items: center; }
+.gs-pill span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gs-pill-tall { display: none; }
 
-.gs-bar { flex: none; border-radius: 999px; background: #dc2626; box-shadow: 0 0 18px rgba(220,38,38,1); align-self: stretch; }
+.gs-bar { flex: none; border-radius: 999px; background: linear-gradient(to bottom, #ef4444, #dc2626 55%, #3b82f6); box-shadow: 0 0 18px rgba(220,38,38,.9); align-self: stretch; transform-origin: top; animation: gsBarGrow 1.1s ${EASE} .45s backwards; }
 .gs-copy { display: flex; align-items: stretch; min-width: 0; }
-.gs-h1 { font-weight: 900; text-transform: uppercase; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,1), 0 0 18px rgba(255,255,255,.22); }
-.gs-tag { font-weight: 800; text-transform: uppercase; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.95); }
-.gs-desc { color: rgba(255,255,255,.95); text-shadow: 0 2px 10px rgba(0,0,0,.95); }
+.gs-h1 { font-weight: 900; text-transform: uppercase; color: #fff; word-spacing: .28em; text-wrap: balance; text-shadow: 0 2px 14px rgba(0,0,0,1), 0 0 18px rgba(255,255,255,.2); animation: gsRise 1.1s ${EASE} .6s backwards; }
+.gs-tag { font-weight: 800; text-transform: uppercase; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,.95); animation: gsRise 1.1s ${EASE} .8s backwards; }
+.gs-desc { color: rgba(255,255,255,.92); text-shadow: 0 2px 10px rgba(0,0,0,.95); animation: gsRise 1.1s ${EASE} .98s backwards; }
 .gs-desc strong { color: #fff; }
 .gs-desc .blend { color: #7dd3fc; }
-.gs-cta { display: flex; flex-direction: column; }
+.gs-cta { display: flex; flex-direction: column; animation: gsRise 1.1s ${EASE} 1.15s backwards; }
+
 .gs-btn {
+  position: relative; overflow: hidden; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; color: #fff;
   font-weight: 900; text-transform: uppercase; letter-spacing: .07em; cursor: pointer; border: 0;
-  background: linear-gradient(90deg, #e0434e 0%, #c43c62 38%, #6850d6 72%, #326fd6 100%);
-  box-shadow: 0 6px 18px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.2);
-  transition: transform .3s ease, filter .3s ease;
+  touch-action: manipulation;
+  background: linear-gradient(100deg, #e5384a 0%, #c43c62 38%, #6a50d8 72%, #2f6fe0 100%);
+  box-shadow: 0 8px 22px -4px rgba(0,0,0,.7), 0 10px 30px -10px rgba(196,60,98,.6), inset 0 0 0 1px rgba(255,255,255,.14), inset 0 1px 0 rgba(255,255,255,.3);
+  transition: transform .38s ${EASE}, filter .38s ease, box-shadow .38s ease;
 }
-.gs-btn:hover { transform: scale(1.05); filter: brightness(1.08); }
-.gs-btn:active { transform: scale(.96); }
+.gs-btn::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.38), transparent);
+  transform: translate3d(-160%,0,0) skewX(-18deg);
+  animation: gsBtnSheen 6.5s ${EASE} 2.2s infinite;
+}
+.gs-btn:active { transform: scale(.965); transition-duration: .12s; }
 .gs-btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
-.gs-btn svg.arrow { transition: transform .3s ease; }
-.gs-btn:hover svg.arrow { transform: translateX(4px); }
+.gs-btn svg.arrow { transition: transform .38s ${EASE}; }
+@media (hover: hover) {
+  .gs-btn:hover { transform: scale(1.045); filter: brightness(1.08); box-shadow: 0 10px 26px -4px rgba(0,0,0,.75), 0 14px 38px -10px rgba(196,60,98,.8), inset 0 0 0 1px rgba(255,255,255,.2), inset 0 1px 0 rgba(255,255,255,.34); }
+  .gs-btn:hover svg.arrow { transform: translateX(4px); }
+}
 .gs-strip { display: flex; align-items: center; color: rgba(255,255,255,.78); font-weight: 500; white-space: nowrap; }
 .gs-strip span { display: inline-flex; align-items: center; gap: .3em; }
 
-.gs[data-mode="wide"] .gs-header { padding: calc(27 * var(--u)) calc(27 * var(--u)) 0 calc(26 * var(--u)); }
+.gs[data-mode="wide"] .gs-header { padding: calc(27 * var(--u) + env(safe-area-inset-top, 0px)) calc(27 * var(--u) + env(safe-area-inset-right, 0px)) 0 calc(26 * var(--u) + env(safe-area-inset-left, 0px)); }
 .gs[data-mode="wide"] .gs-pill { height: max(24px, calc(26 * var(--u))); padding: 0 calc(16 * var(--u)); font-size: max(9px, calc(10.5 * var(--u))); letter-spacing: .04em; }
-.gs[data-mode="wide"] .gs-footer { align-items: flex-end; justify-content: space-between; gap: calc(24 * var(--u)); padding: 0 calc(27 * var(--u)) calc(14 * var(--u)) calc(26 * var(--u)); }
+.gs[data-mode="wide"] .gs-footer { align-items: flex-end; justify-content: space-between; gap: calc(24 * var(--u)); padding: 0 calc(27 * var(--u) + env(safe-area-inset-right, 0px)) calc(14 * var(--u) + env(safe-area-inset-bottom, 0px)) calc(26 * var(--u) + env(safe-area-inset-left, 0px)); }
 .gs[data-mode="wide"] .gs-copy { gap: calc(18 * var(--u)); }
 .gs[data-mode="wide"] .gs-bar { width: max(4px, calc(6 * var(--u))); }
 .gs[data-mode="wide"] .gs-h1 { font-size: max(15px, calc(25 * var(--u))); line-height: .95; letter-spacing: -.02em; }
@@ -954,11 +1144,11 @@ const PAGE_CSS = `
 .gs[data-mode="wide"] .gs-btn { width: max(170px, calc(202 * var(--u))); height: max(38px, calc(40 * var(--u))); gap: calc(10 * var(--u)); font-size: max(11px, calc(12.5 * var(--u))); }
 .gs[data-mode="wide"] .gs-strip { gap: calc(12 * var(--u)); font-size: max(9px, calc(10 * var(--u))); }
 
-.gs[data-mode="tall"] .gs-header { padding: calc(12 * var(--u)) calc(16 * var(--u)) 0; }
+.gs[data-mode="tall"] .gs-header { padding: calc(12 * var(--u) + env(safe-area-inset-top, 0px)) calc(16 * var(--u) + env(safe-area-inset-right, 0px)) 0 calc(16 * var(--u) + env(safe-area-inset-left, 0px)); }
 .gs[data-mode="tall"] .gs-pill { padding: calc(4 * var(--u)) calc(10 * var(--u)); font-size: max(8px, calc(8.5 * var(--u))); letter-spacing: .05em; }
 .gs[data-mode="tall"] .gs-pill-wide { display: none; }
 .gs[data-mode="tall"] .gs-pill-tall { display: inline; }
-.gs[data-mode="tall"] .gs-footer { flex-direction: column; gap: calc(10 * var(--u)); padding: 0 calc(16 * var(--u)) calc(14 * var(--u)); }
+.gs[data-mode="tall"] .gs-footer { flex-direction: column; gap: calc(10 * var(--u)); padding: 0 calc(16 * var(--u) + env(safe-area-inset-right, 0px)) calc(14 * var(--u) + env(safe-area-inset-bottom, 0px)) calc(16 * var(--u) + env(safe-area-inset-left, 0px)); }
 .gs[data-mode="tall"] .gs-copy { gap: calc(12 * var(--u)); }
 .gs[data-mode="tall"] .gs-bar { width: max(3px, calc(4 * var(--u))); }
 .gs[data-mode="tall"] .gs-h1 { font-size: max(14px, calc(16 * var(--u))); line-height: 1.15; }
@@ -966,10 +1156,10 @@ const PAGE_CSS = `
 .gs[data-mode="tall"] .gs-desc { margin-top: calc(2 * var(--u)); font-size: max(10px, calc(10.5 * var(--u))); line-height: 1.35; }
 .gs[data-mode="tall"] .gs-cta { gap: calc(10 * var(--u)); flex-direction: column-reverse; }
 .gs[data-mode="tall"] .gs-btn { width: 100%; max-width: calc(440 * var(--u)); align-self: center; min-height: 44px; height: calc(46 * var(--u)); gap: calc(12 * var(--u)); font-size: max(13px, calc(14 * var(--u))); }
-.gs[data-mode="tall"] .gs-strip { justify-content: space-between; font-size: max(9px, calc(9.5 * var(--u))); }
+.gs[data-mode="tall"] .gs-strip { justify-content: space-between; flex-wrap: wrap; row-gap: 4px; font-size: max(9px, calc(9.5 * var(--u))); }
 
 @media (prefers-reduced-motion: reduce) {
-  .gs-launch *, .gs-launch { animation: none !important; }
+  .gs, .gs *, .gs *::before, .gs *::after { animation: none !important; transition-duration: .01ms !important; }
 }
 `;
 
@@ -993,8 +1183,12 @@ export default function GetStartedPage({
 
   const fetchedRef = useRef(false);
   const navTimerRef = useRef(null);
-  const audioCtxRef = useRef(null);
-  const animStartTimeRef = useRef(null);
+  const audioRef = useRef(null);
+  const soundRef = useRef(null);
+  const finishRef = useRef(null);
+  const launchedRef = useRef(false);
+  const rootRef = useRef(null);
+  const launchRef = useRef(null);
   const headerRef = useRef(null);
   const footerRef = useRef(null);
 
@@ -1005,34 +1199,97 @@ export default function GetStartedPage({
     [],
   );
 
+  finishRef.current = () => {
+    try {
+      sessionStorage.setItem("cinedna_entered", "true");
+    } catch {}
+    onAnimationComplete?.();
+    navigate(targetPath || "/discover", { replace: true });
+  };
+
   const cleanupLaunch = useCallback(() => {
     clearTimeout(navTimerRef.current);
-    animStartTimeRef.current = null;
-    if (audioCtxRef.current) {
-      audioCtxRef.current.close?.().catch(() => {});
-      audioCtxRef.current = null;
-    }
+    soundRef.current?.stop?.();
+    soundRef.current = null;
+    const a = audioRef.current;
+    audioRef.current = null;
+    try {
+      const p = a?.ctx?.close?.();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+    } catch {}
   }, []);
 
+  const primeAudio = useCallback(() => {
+    if (reduced || typeof window === "undefined") return null;
+    const existing = audioRef.current;
+    if (existing) {
+      const st = existing.ctx.state;
+      if (st === "suspended" || st === "interrupted") {
+        try {
+          const p = existing.ctx.resume?.();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch {}
+      }
+      return existing;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      const ctx = new AudioCtx({ latencyHint: "interactive" });
+      const noise = createNoiseBuffer(ctx);
+      audioRef.current = { ctx, noise };
+      try {
+        const p = ctx.resume?.();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch {}
+      return audioRef.current;
+    } catch {
+      return null;
+    }
+  }, [reduced]);
+
   useEffect(() => {
-    const update = () =>
-      setView((p) =>
-        p.w === window.innerWidth && p.h === window.innerHeight
-          ? p
-          : { w: window.innerWidth, h: window.innerHeight },
-      );
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("orientationchange", update);
-    window.visualViewport?.addEventListener("resize", update);
+    let raf = 0;
+    let tmr = 0;
+    let lastW = window.innerWidth;
+
+    const apply = () => {
+      raf = 0;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      lastW = w;
+      setView((p) => (p.w === w && p.h === h ? p : { w, h }));
+    };
+
+    const schedule = () => {
+      const ae = document.activeElement;
+      const typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || "");
+      if (typing && window.innerWidth === lastW) return;
+      const root = rootRef.current;
+      if (root) {
+        root.dataset.resizing = "1";
+        clearTimeout(tmr);
+        tmr = setTimeout(() => {
+          if (rootRef.current) delete rootRef.current.dataset.resizing;
+        }, 220);
+      }
+      if (!raf) raf = requestAnimationFrame(apply);
+    };
+
+    apply();
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", schedule);
+    window.visualViewport?.addEventListener("resize", schedule);
     return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("orientationchange", update);
-      window.visualViewport?.removeEventListener("resize", update);
+      cancelAnimationFrame(raf);
+      clearTimeout(tmr);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", schedule);
+      window.visualViewport?.removeEventListener("resize", schedule);
     };
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const h = headerRef.current;
     const f = footerRef.current;
     if (!h || !f || typeof ResizeObserver === "undefined") return;
@@ -1069,19 +1326,113 @@ export default function GetStartedPage({
   }, []);
 
   useEffect(() => {
-    if (launching) return;
+    if (launching || authOpen || reduced) return;
     const timer = setInterval(() => {
+      if (document.hidden) return;
       setActiveIdx((prev) => (prev + 1) % RING_MOVIES.length);
-    }, 2550);
+    }, ROTATE_MS);
     return () => clearInterval(timer);
-  }, [launching]);
+  }, [launching, authOpen, reduced]);
 
   useEffect(() => () => cleanupLaunch(), [cleanupLaunch]);
 
+  useEffect(() => {
+    if (reduced) return;
+    const prime = () => {
+      primeAudio();
+    };
+    const opts = { capture: true, passive: true };
+    const events = ["pointerup", "touchend", "click", "keydown"];
+    events.forEach((ev) => window.addEventListener(ev, prime, opts));
+    return () =>
+      events.forEach((ev) => window.removeEventListener(ev, prime, opts));
+  }, [reduced, primeAudio]);
+
+  useEffect(() => {
+    if (!launching) return;
+    const overlay = launchRef.current;
+    let started = false;
+    let cancelled = false;
+    let raf = 0;
+    let watchdog = 0;
+
+    const begin = () => {
+      if (started || cancelled) return;
+      started = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(watchdog);
+      if (overlay) overlay.dataset.run = "1";
+      navTimerRef.current = setTimeout(
+        () => finishRef.current?.(),
+        reduced ? 1050 : TL.navigate * 1000,
+      );
+    };
+
+    if (reduced) {
+      begin();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    watchdog = setTimeout(begin, 1100);
+    const eng = primeAudio();
+
+    if (!eng) {
+      begin();
+    } else {
+      const { ctx, noise } = eng;
+      const go = () => {
+        if (cancelled || started) return;
+        try {
+          const base = ctx.currentTime + 0.22;
+          soundRef.current = scheduleCineDnaSound(ctx, noise, base);
+          const latency = Math.min(
+            0.25,
+            ctx.outputLatency || ctx.baseLatency || 0,
+          );
+          const target = base + latency;
+          const tick = () => {
+            if (cancelled || started) return;
+            if (ctx.currentTime >= target - 0.008) begin();
+            else raf = requestAnimationFrame(tick);
+          };
+          raf = requestAnimationFrame(tick);
+        } catch {
+          begin();
+        }
+      };
+
+      if (ctx.state === "running") {
+        go();
+      } else {
+        try {
+          const p = ctx.resume?.();
+          if (p && typeof p.then === "function") {
+            p.then(() => (ctx.state === "running" ? go() : begin())).catch(
+              begin,
+            );
+          } else {
+            begin();
+          }
+        } catch {
+          begin();
+        }
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      clearTimeout(watchdog);
+    };
+  }, [launching, reduced, primeAudio]);
+
   const startCineDnaAnimation = useCallback(
     (resolvedName) => {
-      if (launching) return;
-      cleanupLaunch();
+      if (launching || launchedRef.current) return;
+      launchedRef.current = true;
+      clearTimeout(navTimerRef.current);
       const label =
         (typeof resolvedName === "string" && resolvedName.trim()) ||
         (typeof resolvedName === "object" &&
@@ -1091,48 +1442,16 @@ export default function GetStartedPage({
         displayName ||
         (isGuest ? "Guest" : "Cinephile");
 
-      const startNow = performance.now();
-      animStartTimeRef.current = startNow;
-
       setAuthOpen(false);
       setWelcomeName(label);
       setLaunching(true);
-
-      const totalDelayMs = reduced ? 1050 : TL.navigate * 1000;
-      if (!reduced) {
-        requestAnimationFrame(() => {
-          animStartTimeRef.current = performance.now();
-        });
-        playCineDnaSound(
-          (ctx) => {
-            audioCtxRef.current = ctx;
-          },
-          () => animStartTimeRef.current ?? startNow,
-        );
-      }
-
-      navTimerRef.current = setTimeout(() => {
-        try {
-          sessionStorage.setItem("cinedna_entered", "true");
-        } catch {}
-        onAnimationComplete?.();
-        navigate(targetPath || "/discover", { replace: true });
-      }, totalDelayMs);
     },
-    [
-      launching,
-      cleanupLaunch,
-      displayName,
-      isGuest,
-      reduced,
-      onAnimationComplete,
-      navigate,
-      targetPath,
-    ],
+    [launching, displayName, isGuest],
   );
 
   const handleGetStarted = () => {
     if (launching) return;
+    primeAudio();
     if (user || isGuest) {
       startCineDnaAnimation(displayName || (isGuest ? "Guest" : "Cinephile"));
       return;
@@ -1153,7 +1472,7 @@ export default function GetStartedPage({
   const uc = Math.max(0.45, Math.min(view.w / 390, regionH / 544));
   const rxFactor = Math.min(2.2, Math.max(1, view.w / (390 * uc)));
   const tallCx = view.w / 2;
-  const tallCy = hT + 0.586 * regionH;
+  const tallCy = hT + 0.48 * regionH;
   const tallSlots = useMemo(
     () => (wide ? null : buildTallSlots(tallCx, tallCy, uc, rxFactor)),
     [wide, tallCx, tallCy, uc, rxFactor],
@@ -1171,19 +1490,24 @@ export default function GetStartedPage({
         <OrbitCard
           key={movie.title}
           movie={movie}
+          idx={idx}
           poster={posters[movie.title]}
           slot={slot}
+          base={slots[0]}
           variant={variant}
           k={k}
-          onSelect={() => setActiveIdx(idx)}
+          onSelectIdx={setActiveIdx}
         />
       );
     });
 
   return (
     <div
-      className="gs relative h-[100dvh] w-screen max-w-full select-none overflow-hidden bg-[#04060c] text-white"
+      ref={rootRef}
+      className="gs relative h-[100dvh] w-full max-w-full select-none overflow-hidden bg-[#04060c] text-white"
       data-mode={wide ? "wide" : "tall"}
+      data-auth={authOpen ? "1" : "0"}
+      data-launching={launching ? "1" : "0"}
       style={{ "--u": `${u}px` }}
     >
       <style>{PAGE_CSS}</style>
@@ -1199,9 +1523,8 @@ export default function GetStartedPage({
 
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-screen w-screen"
+        className="gs-ambient pointer-events-none absolute -inset-[5%]"
         style={{
-          animation: "ambientDrift 11s ease-in-out infinite",
           background: `
             radial-gradient(ellipse 55% 75% at 6% 45%, rgba(220, 38, 38, 0.52), rgba(153, 27, 27, 0.18) 45%, transparent 76%),
             radial-gradient(ellipse 55% 72% at 94% 38%, rgba(37, 99, 235, 0.5), rgba(56, 189, 248, 0.16) 45%, transparent 76%),
@@ -1212,7 +1535,7 @@ export default function GetStartedPage({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-screen w-screen opacity-[0.14]"
+        className="gs-grid pointer-events-none absolute inset-0 opacity-[0.12]"
         style={{
           backgroundImage: `
             linear-gradient(to right, rgba(148, 163, 184, 0.22) 1px, transparent 1px),
@@ -1227,16 +1550,60 @@ export default function GetStartedPage({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 h-screen w-screen"
+        className="gs-breath pointer-events-none absolute inset-0 z-[1]"
+        style={{
+          animationDuration: "11s",
+          background:
+            "radial-gradient(ellipse 46% 60% at 50% -10%, rgba(165,205,255,0.17), transparent 72%)",
+        }}
+      />
+
+      <div
+        aria-hidden="true"
+        className="gs-sweep pointer-events-none absolute -top-[10%] left-0 z-[1] h-[120%] w-[28%]"
+        style={{
+          background:
+            "linear-gradient(100deg, transparent 0%, rgba(186,214,255,0.05) 44%, rgba(255,255,255,0.09) 50%, rgba(255,190,200,0.05) 56%, transparent 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="gs-grain pointer-events-none absolute inset-0 z-[2]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[2]"
         style={{
           background:
             "radial-gradient(circle at 50% 50%, transparent 58%, rgba(2, 4, 9, 0.78) 100%)",
         }}
       />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[11] overflow-hidden"
+      >
+        {DUST.slice(0, wide ? DUST.length : 9).map((d, i) => (
+          <span
+            key={`dust-${i}`}
+            className="gs-dust gs-live"
+            style={{
+              left: d.left,
+              top: d.top,
+              width: d.size,
+              height: d.size,
+              background: d.bg,
+              boxShadow: d.glow,
+              "--dx": `${d.dx}px`,
+              "--dd": `${d.dur}s`,
+              "--dl": `${d.delay}s`,
+              "--do": d.op,
+            }}
+          />
+        ))}
+      </div>
 
       <header ref={headerRef} className="gs-header">
         <div className="gs-logo">
-          <span className="gs-dot" />
           <span className="gs-logo-text font-display">
             CINE<span>DNA</span>
           </span>
@@ -1253,7 +1620,7 @@ export default function GetStartedPage({
 
       {wide && wideGeo ? (
         <div
-          className="absolute top-0 left-0 z-10"
+          className="gs-fade-in absolute top-0 left-0 z-10"
           style={{
             width: DW,
             height: DESIGN_H,
@@ -1420,7 +1787,7 @@ export default function GetStartedPage({
 
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute z-[18] rounded-full blur-md"
+            className="gs-live pointer-events-none absolute z-[18] rounded-full"
             style={{
               left: wideGeo.finger.x - 86,
               top: wideGeo.finger.y,
@@ -1428,7 +1795,7 @@ export default function GetStartedPage({
               height: 18,
               background:
                 "radial-gradient(closest-side, rgba(150,215,255,0.85), transparent)",
-              animation: "spotGlow 2.4s ease-in-out infinite",
+              animation: "spotGlow 3s ease-in-out infinite",
             }}
           />
           <Ripples x={wideGeo.finger.x} y={wideGeo.finger.y + 12} k={1} />
@@ -1444,22 +1811,22 @@ export default function GetStartedPage({
           />
         </div>
       ) : (
-        <div className="absolute inset-0 z-10 overflow-hidden">
+        <div className="gs-fade-in absolute inset-0 z-10 overflow-hidden">
           <Portrait
             wide={false}
             photoError={photoError}
             onError={() => setPhotoError(true)}
             style={{
-              left: tallCx - 112 * uc,
-              top: tallCy - 15.5 * uc - 147.5 * uc,
-              width: 224 * uc,
-              height: 295 * uc,
+              left: tallCx - 115 * uc,
+              top: tallCy - 17 * uc - 166 * uc,
+              width: 230 * uc,
+              height: 332 * uc,
             }}
           />
 
           {tallSlots && cards(tallSlots, "tall", uc)}
 
-          <Ripples x={tallCx - 77 * uc} y={tallCy - 40 * uc} k={uc * 0.77} />
+          <Ripples x={tallCx - 90 * uc} y={tallCy - 51 * uc} k={uc * 0.77} />
 
           <div
             aria-hidden="true"
@@ -1477,9 +1844,7 @@ export default function GetStartedPage({
         <div className="gs-copy">
           <span aria-hidden="true" className="gs-bar" />
           <div className="min-w-0">
-            <h1 className="gs-h1 font-display">
-              MOVE &nbsp;&nbsp;RECOMMENDATION&nbsp;&nbsp; SYSTEM
-            </h1>
+            <h1 className="gs-h1 font-display">MOVIE RECOMMENDATION SYSTEM</h1>
             <p className="gs-tag">DECODE YOUR CINEMA UNIVERSE</p>
             <p className="gs-desc">
               Neural story-vector matching across <strong>45,000+ films</strong>
@@ -1490,7 +1855,12 @@ export default function GetStartedPage({
         </div>
 
         <div className="gs-cta">
-          <button type="button" onClick={handleGetStarted} className="gs-btn">
+          <button
+            type="button"
+            onClick={handleGetStarted}
+            className="gs-btn"
+            aria-haspopup={user || isGuest ? undefined : "dialog"}
+          >
             <Play className="h-[1.1em] w-[1.1em] fill-white text-white" />
             <span>GET STARTED</span>
             <ArrowRight className="arrow h-[1.1em] w-[1.1em]" />
@@ -1515,17 +1885,25 @@ export default function GetStartedPage({
 
       {launching && (
         <div
+          ref={launchRef}
+          data-run="0"
+          role="status"
+          aria-live="polite"
+          aria-label="Entering CineDNA"
           className="gs-launch fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-[#010204]"
           style={{ animation: "launchIn .4s ease-out both" }}
         >
           <div
             style={{
-              animation: `topWelcomeReveal 1.05s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both, launchOut .5s ease-in ${TL.fadeOut}s both`,
+              top: "calc(1.5rem + env(safe-area-inset-top, 0px))",
+              animation: `topWelcomeReveal 1.05s ${EASE} ${TL.reveal}s both, launchOut .5s ease-in ${TL.fadeOut}s both`,
             }}
-            className="fixed top-6 left-1/2 z-20 flex items-center gap-2 rounded-full border border-sky-300/40 bg-[#0a1020]/90 px-5 py-1.5 text-sm font-bold tracking-wider text-sky-200 shadow-[0_0_32px_rgba(56,189,248,0.45)] backdrop-blur-md sm:text-base"
+            className="fixed left-1/2 z-20 flex max-w-[88vw] items-center gap-2 rounded-full border border-sky-300/40 bg-[#0a1020] px-5 py-1.5 text-sm font-bold tracking-wider text-sky-200 shadow-[0_0_32px_rgba(56,189,248,0.4)] sm:text-base"
           >
             <span>Welcome</span>
-            <span className="text-white">{welcomeName || "Guest"}</span>
+            <span className="min-w-0 truncate text-white">
+              {welcomeName || "Guest"}
+            </span>
           </div>
 
           <div
@@ -1538,13 +1916,27 @@ export default function GetStartedPage({
               aria-hidden="true"
               className="pointer-events-none absolute h-[3px] w-[110vw] opacity-0"
               style={{
-                animation: `anamorphicBeam 1.25s cubic-bezier(0.22,1,0.36,1) ${TL.impact}s both`,
+                animation: `anamorphicBeam 1.25s ${EASE} ${TL.impact}s both`,
                 background:
                   "linear-gradient(90deg, transparent 0%, rgba(255,70,85,0.65) 22%, rgba(255,255,255,0.98) 50%, rgba(56,189,248,0.75) 78%, transparent 100%)",
                 boxShadow:
                   "0 0 38px rgba(56,189,248,0.8), 0 0 64px rgba(229,9,20,0.55)",
               }}
             />
+
+            {[TL.reveal, TL.dna].map((t, i) => (
+              <div
+                key={`bm-${i}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute h-[2px] w-[90vw] opacity-0"
+                style={{
+                  animation: `anamorphicBeam 1.6s ${EASE} ${t}s both`,
+                  background:
+                    "linear-gradient(90deg, transparent 0%, rgba(125,211,252,0.5) 28%, rgba(255,255,255,0.95) 50%, rgba(255,120,130,0.5) 72%, transparent 100%)",
+                  boxShadow: "0 0 26px rgba(125,211,252,0.55)",
+                }}
+              />
+            ))}
 
             <div
               aria-hidden="true"
@@ -1556,41 +1948,74 @@ export default function GetStartedPage({
               }}
             />
 
+            {SPARKS.map((s, i) => (
+              <span
+                key={`sp-${i}`}
+                aria-hidden="true"
+                className="pointer-events-none absolute h-[2px] rounded-full opacity-0"
+                style={{
+                  width: s.len,
+                  background: s.bg,
+                  boxShadow: `0 0 8px ${s.bg}`,
+                  "--sx": s.sx,
+                  "--sy": s.sy,
+                  "--sa": `${s.sa}deg`,
+                  animation: `sparkOut 1.25s cubic-bezier(0.16,0.8,0.3,1) ${TL.impact}s both`,
+                }}
+              />
+            ))}
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 opacity-0"
+              style={{
+                left: "calc(50% - 30vw)",
+                width: "60vw",
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(255,110,90,0.16) 30%, rgba(255,215,180,0.22) 50%, rgba(70,170,255,0.16) 70%, transparent 100%)",
+                animation: `gsLeak 2s ease-in-out ${TL.reveal - 0.15}s both`,
+              }}
+            />
+
             <div
               aria-hidden="true"
               style={{
-                animation: `dnaBackdropShine 3.0s cubic-bezier(0.22,1,0.36,1) ${TL.reveal - 0.1}s both`,
+                animation: `dnaBackdropShine 3.0s ${EASE} ${TL.reveal - 0.1}s both`,
                 background: `
-                  radial-gradient(circle at 38% 48%, rgba(229,9,20,0.5), transparent 56%),
-                  radial-gradient(circle at 64% 52%, rgba(56,189,248,0.42), transparent 58%),
-                  radial-gradient(circle at 50% 50%, rgba(129,140,248,0.26), transparent 68%)
+                  radial-gradient(ellipse 46% 38% at 39% 49%, rgba(229,9,20,0.34), transparent 64%),
+                  radial-gradient(ellipse 46% 38% at 62% 51%, rgba(56,189,248,0.28), transparent 64%),
+                  radial-gradient(ellipse 52% 42% at 50% 50%, rgba(129,140,248,0.16), transparent 68%)
                 `,
-              }}
-              className="pointer-events-none absolute h-[min(620px,90vh)] w-[min(820px,100vw)] rounded-full opacity-0 blur-3xl"
-            />
-
-            <div
-              aria-hidden="true"
-              style={{
-                animation: `dnaBackdropShine 3.4s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both`,
-                background:
-                  "conic-gradient(from 180deg at 50% 50%, rgba(229,9,20,0.2), rgba(56,189,248,0.22), rgba(168,85,247,0.18), rgba(229,9,20,0.2))",
                 WebkitMaskImage:
-                  "radial-gradient(circle at 50% 50%, black 18%, transparent 72%)",
+                  "radial-gradient(ellipse 48% 42% at 50% 50%, black 22%, transparent 72%)",
                 maskImage:
-                  "radial-gradient(circle at 50% 50%, black 18%, transparent 72%)",
+                  "radial-gradient(ellipse 48% 42% at 50% 50%, black 22%, transparent 72%)",
               }}
-              className="pointer-events-none absolute h-[min(540px,80vmin)] w-[min(540px,80vmin)] rounded-full opacity-0 blur-2xl"
+              className="pointer-events-none absolute h-[min(420px,62vh)] w-[min(560px,92vw)] rounded-full opacity-0"
             />
 
             <div
               aria-hidden="true"
               style={{
-                animation: `cinemaGraceAura 2.0s cubic-bezier(0.22,1,0.36,1) ${TL.impact - 0.3}s forwards`,
+                animation: `dnaBackdropShine 3.4s ${EASE} ${TL.reveal}s both`,
                 background:
-                  "radial-gradient(circle, rgba(229,9,20,0.48) 0%, rgba(56,189,248,0.22) 46%, transparent 74%)",
+                  "conic-gradient(from 180deg at 50% 50%, rgba(229,9,20,0.14), rgba(56,189,248,0.16), rgba(168,85,247,0.12), rgba(229,9,20,0.14))",
+                WebkitMaskImage:
+                  "radial-gradient(ellipse 52% 44% at 50% 50%, black 16%, transparent 66%)",
+                maskImage:
+                  "radial-gradient(ellipse 52% 44% at 50% 50%, black 16%, transparent 66%)",
               }}
-              className="pointer-events-none absolute h-[min(460px,70vmin)] w-[min(460px,70vmin)] rounded-full opacity-0 blur-2xl"
+              className="pointer-events-none absolute h-[min(370px,58vmin)] w-[min(460px,84vw)] rounded-full opacity-0"
+            />
+
+            <div
+              aria-hidden="true"
+              style={{
+                animation: `cinemaGraceAura 2.0s ${EASE} ${TL.impact - 0.3}s forwards`,
+                background:
+                  "radial-gradient(circle, rgba(229,9,20,0.34) 0%, rgba(56,189,248,0.16) 44%, transparent 68%)",
+              }}
+              className="pointer-events-none absolute h-[min(340px,54vmin)] w-[min(380px,74vw)] rounded-full opacity-0"
             />
 
             {BAR_CUT_TIMES.map((t, i) => (
@@ -1637,17 +2062,28 @@ export default function GetStartedPage({
                   "--rz": sl.rz,
                   height: sl.h,
                   boxShadow: sl.glow,
-                  animation: `slowRazorSlash ${SLASH_DUR}s cubic-bezier(0.22,1,0.36,1) ${Math.max(0, T_BREAK[i] - SLASH_LEAD)}s forwards`,
+                  animation: `slowRazorSlash ${SLASH_DUR}s ${EASE} ${Math.max(0, T_BREAK[i] - SLASH_LEAD)}s forwards`,
                 }}
                 className={`pointer-events-none absolute w-[140vw] bg-gradient-to-r from-transparent ${sl.via} to-transparent opacity-0`}
               />
             ))}
 
             <div className="pointer-events-none absolute flex items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="absolute rounded-full opacity-0"
+                style={{
+                  width: "min(330px, 62vw)",
+                  height: "min(330px, 62vw)",
+                  background:
+                    "radial-gradient(circle, rgba(255,51,65,0.55) 0%, rgba(229,9,20,0.25) 40%, transparent 70%)",
+                  animation: `cGlowPulse ${C_DUR}s ${EASE} ${T_BREAK[0]}s forwards`,
+                }}
+              />
               <svg
                 viewBox="0 0 180 180"
                 fill="none"
-                className="overflow-visible drop-shadow-[0_0_64px_rgba(229,9,20,1)]"
+                className="relative overflow-visible"
                 style={{
                   width: "min(245px, 46vw)",
                   height: "min(245px, 46vw)",
@@ -1665,7 +2101,7 @@ export default function GetStartedPage({
                       "--slice-dy": `${slice.dy}px`,
                       "--slice-rot": `${slice.rot}deg`,
                       transformOrigin: "84px 90px",
-                      animation: `cSlowBreakCut ${C_DUR}s cubic-bezier(0.22,1,0.36,1) ${slice.delay}s forwards`,
+                      animation: `cSlowBreakCut ${C_DUR}s ${EASE} ${slice.delay}s forwards`,
                     }}
                   />
                 ))}
@@ -1673,21 +2109,22 @@ export default function GetStartedPage({
             </div>
 
             <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center">
-              <div className="flex flex-wrap items-baseline justify-center gap-x-3 font-display text-6xl font-black sm:text-8xl">
+              <div className="flex flex-wrap items-baseline justify-center gap-x-3 font-display text-[clamp(2.75rem,12vw,6rem)] font-black">
                 <span className="inline-flex items-baseline">
                   <span
                     style={{
-                      animation: `cineSlowJoin 1.75s cubic-bezier(0.22,1,0.36,1) ${TL.reveal}s both`,
+                      animation: `cineSlowJoin 1.75s ${EASE} ${TL.reveal}s both`,
+                      textShadow: "0 0 34px rgba(229,9,20,0.85)",
                     }}
-                    className="text-[#e50914] drop-shadow-[0_0_42px_rgba(229,9,20,1)]"
+                    className="text-[#e50914]"
                   >
                     Cine
                   </span>
                   <span
                     style={{
-                      animation: `dnaSlowJoin 2.15s cubic-bezier(0.22,1,0.36,1) ${TL.dna}s both`,
+                      animation: `dnaSlowJoin 2.15s ${EASE} ${TL.dna}s both`,
                     }}
-                    className="bg-gradient-to-b from-sky-100 via-sky-400 to-blue-600 bg-clip-text text-transparent drop-shadow-[0_0_36px_rgba(56,189,248,0.88)]"
+                    className="bg-gradient-to-b from-sky-100 via-sky-400 to-blue-600 bg-clip-text text-transparent drop-shadow-[0_0_28px_rgba(56,189,248,0.8)]"
                   >
                     DNA
                   </span>
@@ -1695,11 +2132,20 @@ export default function GetStartedPage({
 
                 <span
                   style={{
-                    animation: `cineDnaAiReveal 1.25s cubic-bezier(0.22,1,0.36,1) ${TL.ai}s both, aiPulse 2.1s ease-in-out ${TL.ai + 1.3}s infinite`,
+                    animation: `cineDnaAiReveal 1.25s ${EASE} ${TL.ai}s both`,
                   }}
-                  className="rounded-2xl border border-sky-200/45 bg-gradient-to-br from-white/20 via-sky-400/20 to-indigo-500/20 px-3.5 py-0.5 text-4xl tracking-wider text-white backdrop-blur-md sm:text-6xl"
+                  className="relative rounded-2xl border border-sky-200/45 bg-gradient-to-br from-[#16233d] via-[#12264a] to-[#1b1f4d] px-3.5 py-0.5 text-[clamp(1.75rem,7vw,3.75rem)] tracking-wider text-white"
                 >
-                  <span className="bg-gradient-to-r from-white via-sky-100 to-indigo-200 bg-clip-text text-transparent">
+                  <span
+                    aria-hidden="true"
+                    className="gs-live pointer-events-none absolute inset-0 rounded-2xl"
+                    style={{
+                      boxShadow:
+                        "0 0 56px rgba(56,189,248,0.8), 0 0 24px rgba(129,140,248,0.35), inset 0 1px 0 rgba(255,255,255,0.45)",
+                      animation: `aiGlow 2.6s ease-in-out ${TL.ai + 1.3}s infinite`,
+                    }}
+                  />
+                  <span className="relative bg-gradient-to-r from-white via-sky-100 to-indigo-200 bg-clip-text text-transparent">
                     AI
                   </span>
                 </span>
@@ -1711,7 +2157,28 @@ export default function GetStartedPage({
               >
                 Decoding Your Cinema Universe
               </p>
+
+              <div
+                aria-hidden="true"
+                className="mt-6 h-px w-[min(300px,62vw)] opacity-0"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, rgba(229,9,20,0.9), rgba(255,255,255,0.95), rgba(56,189,248,0.9), transparent)",
+                  boxShadow: "0 0 14px rgba(56,189,248,0.6)",
+                  animation: `lineGrow 1.4s ${EASE} ${TL.sub + 0.15}s both`,
+                }}
+              />
             </div>
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute z-20 h-[min(240px,34vh)] w-[min(90px,16vw)] opacity-0"
+              style={{
+                background:
+                  "linear-gradient(90deg, transparent, rgba(255,255,255,0.32) 50%, transparent)",
+                animation: `logoGlint 1.4s ${EASE} ${TL.dna + 0.25}s both`,
+              }}
+            />
           </div>
         </div>
       )}

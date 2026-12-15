@@ -20,7 +20,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 
-# Compatibility shim for .pkl files saved with NumPy 2.x when running on NumPy 1.x
 if "numpy._core" not in sys.modules:
     _core_pkg = types.ModuleType("numpy._core")
     _core_pkg.__path__ = []
@@ -44,7 +43,6 @@ def load_pickle_compat(filepath: str):
 
 load_dotenv()
 
-# Multi-Key OMDb + iTunes Configuration
 RAW_OMDB_KEYS = os.getenv("OMDB_API_KEYS") or os.getenv("OMDB_API_KEY", "")
 OMDB_API_KEYS = [
     k.strip()
@@ -133,7 +131,6 @@ app.add_middleware(
 )
 
 
-# -------------------- Pydantic Schemas -------------------- #
 class RecommendRequest(BaseModel):
     title: str = Field(..., min_length=1)
     top_n: int = Field(default=12, ge=1, le=30)
@@ -156,7 +153,6 @@ class VibeRequest(BaseModel):
     genre_filter: Optional[str] = None
 
 
-# -------------------- Helper Functions -------------------- #
 def preprocess_text(text: str) -> str:
     text = re.sub(r"[^a-zA-Z\s]", "", str(text).lower())
     stop_words = ml_store["stop_words"]
@@ -191,6 +187,7 @@ def extract_shared_keywords(query_vec, candidate_idx: int, top_k: int = 5) -> Li
     top_order = np.argsort(coo.data)[::-1][:top_k]
     return [str(feature_names[coo.col[i]]) for i in top_order]
 
+
 async def fetch_omdb_with_fallback(title: str) -> dict:
     if not OMDB_API_KEYS:
         return {}
@@ -203,7 +200,6 @@ async def fetch_omdb_with_fallback(title: str) -> dict:
 
     for key in active_keys:
         try:
-            # 1. Try exact title match (without restricting type="movie" so TV films/docs match too)
             res = await client.get(OMDB_BASE_URL, params={"apikey": key, "t": title})
             data = res.json()
             error_msg = str(data.get("Error", "")).lower()
@@ -215,7 +211,6 @@ async def fetch_omdb_with_fallback(title: str) -> dict:
             if data.get("Response") == "True" and data.get("Poster") not in (None, "", "N/A"):
                 return data
 
-            # 2. Fallback to OMDb search endpoint (`s=`) if exact match missed or had no poster
             search_res = await client.get(OMDB_BASE_URL, params={"apikey": key, "s": title})
             search_data = search_res.json()
             if search_data.get("Response") == "True":
@@ -246,7 +241,6 @@ async def fetch_itunes_media(title: str, year: Optional[str] = None) -> dict:
         )
         results = res.json().get("results", [])
         if not results and year:
-            # Retry without year if year narrowed too much
             res = await client.get(
                 ITUNES_SEARCH_URL,
                 params={"term": title, "media": "movie", "entity": "movie", "limit": 5},
@@ -257,13 +251,11 @@ async def fetch_itunes_media(title: str, year: Optional[str] = None) -> dict:
             return {}
 
         title_lower = title.strip().lower()
-        # Prefer exact title match that actually has a playable previewUrl trailer
         for item in results:
             track_name = str(item.get("trackName", "")).strip().lower()
             if track_name == title_lower and item.get("previewUrl"):
                 return item
 
-        # Next prefer any candidate with a playable previewUrl
         for item in results:
             if item.get("previewUrl"):
                 return item
@@ -271,6 +263,7 @@ async def fetch_itunes_media(title: str, year: Optional[str] = None) -> dict:
         return results[0]
     except Exception:
         return {}
+
 
 async def fetch_youtube_trailer_id(title: str, year: Optional[str] = None) -> Optional[str]:
     client: httpx.AsyncClient = ml_store["http_client"]
@@ -284,7 +277,6 @@ async def fetch_youtube_trailer_id(title: str, year: Optional[str] = None) -> Op
                 "Accept-Language": "en-US,en;q=0.9",
             },
         )
-        # Extract first valid 11-char YouTube videoId from initial search payload
         matches = re.findall(r'"videoId":"([a-zA-Z0-9_-]{11})"', res.text)
         for vid in matches:
             if vid:
@@ -417,7 +409,6 @@ def rank_and_filter(
     return selected, final_scores
 
 
-# -------------------- API Endpoints -------------------- #
 @app.get("/")
 def root():
     return {

@@ -14,10 +14,12 @@ import {
   updatePassword,
   EmailAuthProvider,
   reauthenticateWithCredential,
+  reauthenticateWithPopup,
   sendPasswordResetEmail,
+  deleteUser,
   signOut,
 } from "firebase/auth";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, deleteDoc } from "firebase/firestore";
 import {
   auth,
   db,
@@ -218,6 +220,69 @@ export function AuthProvider({ children }) {
     await sendPasswordResetEmail(auth, auth.currentUser.email);
   };
 
+  const deleteUserAccount = async (password = "") => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) throw new Error("No active account found.");
+
+    const providerId = currentUser.providerData?.[0]?.providerId;
+
+    if (providerId === "password" && currentUser.email) {
+      if (!password.trim()) {
+        throw new Error("Please enter your password to confirm deletion.");
+      }
+      const credential = EmailAuthProvider.credential(
+        currentUser.email,
+        password,
+      );
+      await reauthenticateWithCredential(currentUser, credential);
+    } else if (providerId === "google.com") {
+      googleProvider.setCustomParameters({ prompt: "select_account" });
+      const result = await reauthenticateWithPopup(currentUser, googleProvider);
+      const selectedEmail = (result.user.email || "").toLowerCase();
+      const registeredEmail = (currentUser.email || "").toLowerCase();
+      if (
+        result.user.uid !== currentUser.uid ||
+        (registeredEmail && selectedEmail !== registeredEmail)
+      ) {
+        throw new Error(
+          "Please select your registered CineDNA account to delete. This is not your registered CineDNA account.",
+        );
+      }
+    } else if (providerId === "github.com") {
+      const result = await reauthenticateWithPopup(currentUser, githubProvider);
+      const selectedEmail = (result.user.email || "").toLowerCase();
+      const registeredEmail = (currentUser.email || "").toLowerCase();
+      if (
+        result.user.uid !== currentUser.uid ||
+        (registeredEmail && selectedEmail && selectedEmail !== registeredEmail)
+      ) {
+        throw new Error(
+          "Please select your registered CineDNA account to delete. This is not your registered CineDNA account.",
+        );
+      }
+    }
+
+    const uid = currentUser.uid;
+    try {
+      await deleteDoc(doc(db, "users", uid));
+    } catch {
+      // Proceed with auth deletion even if user doc does not exist
+    }
+
+    await deleteUser(currentUser);
+
+    setUser(null);
+    setProfilePhoto("");
+    setBio("");
+    setIsGuest(false);
+    try {
+      sessionStorage.removeItem("cinedna_guest");
+      sessionStorage.removeItem("cinedna_entered");
+    } catch {
+      // Ignore storage error
+    }
+  };
+
   const enterAsGuest = useCallback(() => {
     setIsGuest(true);
     try {
@@ -267,6 +332,7 @@ export function AuthProvider({ children }) {
         updateUserProfileDetails,
         changeUserPassword,
         sendResetEmail,
+        deleteUserAccount,
         enterAsGuest,
         logout,
       }}
